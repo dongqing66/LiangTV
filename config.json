@@ -1,10 +1,9 @@
 {
   "spider": "https://aisearch.cdn.bcebos.com/fileManager/40aicoLgDtklAyS8-ZZBrA/1768364632745DMBl17.txt;md5;666c388986fe6906ba7ae7f47cd1928e",
-  "wallpaper": "http://王二小放牛娃牛逼.999888987.xyz",
   "sites": [
     {
-      "key": "lzi_4k",
-      "name": "🚀自建┃量子4K",
+      "key": "dongqing",
+      "name": "海东青自建影视库",
       "type": 1,
       "api": "https://cj.lziapi.com/api.php/provide/vod/",
       "searchable": 1,
@@ -38,24 +37,46 @@
       "quickSearch": 1
     },
     {
-      "key": "二小",
-      "name": "💓‍牛二┃4K(阿里)",
-      "type": 3,
-      "api": "csp_NewErXiaoGuard",
+      "key": "kc_4k",
+      "name": "🚀自建┃快车4K",
+      "type": 1,
+      "api": "https://caiji.kczyapi.com/api.php/provide/vod/",
       "searchable": 1,
-      "changeable": 1
+      "quickSearch": 1,
+      "categories": [
+        "国产剧",
+        "韩国剧",
+        "美国剧",
+        "动作片"
+      ]
     },
     {
-      "key": "玩偶",
-      "name": "💓‍牛二┃4K(玩偶)",
-      "type": 3,
-      "api": "csp_NewWoggGuard",
+      "key": "sn_4k",
+      "name": "🚀自建┃索尼4K",
+      "type": 1,
+      "api": "https://suoniapi.com/api.php/provide/vod/",
       "searchable": 1,
-      "changeable": 1
+      "quickSearch": 1
+    },
+    {
+      "key": "tk_4k",
+      "name": "🚀自建┃天空4K",
+      "type": 1,
+      "api": "https://api.tiankongapi.com/api.php/provide/vod/",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "fs_4k",
+      "name": "🚀自建┃飞速4K",
+      "type": 1,
+      "api": "https://www.feisuzyapi.com/api.php/provide/vod/",
+      "searchable": 1,
+      "quickSearch": 1
     },
     {
       "key": "NewZhiZhen",
-      "name": "💓牛二┃4K(至臻)",
+      "name": "🦅海东青┃至臻",
       "type": 3,
       "api": "csp_NewZhiZhenGuard",
       "searchable": 1,
@@ -63,7 +84,7 @@
     },
     {
       "key": "NewGuanYing",
-      "name": "💓牛二┃4K(观影)",
+      "name": "🦅海东青┃观影",
       "type": 3,
       "api": "csp_NewGuanYingGuard",
       "searchable": 1,
@@ -72,23 +93,15 @@
     },
     {
       "key": "NewHuBan",
-      "name": "💓牛二┃4K(虎斑)",
+      "name": "🦅海东青┃虎斑",
       "type": 3,
       "api": "csp_NewHuBanGuard",
       "searchable": 1,
       "changeable": 1
     },
     {
-      "key": "NewPanMe123",
-      "name": "💓牛二┃4K(123)",
-      "type": 3,
-      "api": "csp_NewPanMe123Guard",
-      "searchable": 1,
-      "changeable": 1
-    },
-    {
       "key": "WexHanXiaoQuan",
-      "name": "💥牛二┃韩剧",
+      "name": "🦅海东青┃韩剧",
       "type": 3,
       "api": "csp_WexHanXiaoQuanGuard",
       "searchable": 1,
@@ -96,22 +109,59 @@
     },
     {
       "key": "WexGuaZi",
-      "name": "💥牛二┃瓜子",
+      "name": "🦅海东青┃瓜子",
       "type": 3,
       "api": "csp_WexGuaZiGuard",
       "searchable": 1,
       "changeable": 1
     },
     {
-      "key": "bilibiliys",
-      "name": "🅱‍哔哩┃影视",
+      "key": "WexJianPian",
+      "name": "🦅海东青┃贱片",
       "type": 3,
-      "api": "csp_NewBiLiYSGuard",
+      "api": "csp_WexJianPianGuard",
       "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1,
-      "changeable": 0,
-      "ext": "https://support-chat.rongcloud.cn/rails/active_storage/blobs/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBYkU9IiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--3083f43a14e6b59f4bfe248478a3a8765b34bfdd/bilisong.txt"
+      "changeable": 1
+    },
+    {
+      "key": "WexWenCai",
+      "name": "🦅海东青┃文才",
+      "type": 3,
+      "api": "csp_WexWenCaiGuard",
+      "searchable": 1,
+      "changeable": 1
+    },
+    {
+      "key": "WexReBo",
+      "name": "🦅海东青┃热播",
+      "type": 3,
+      "api": "csp_WexReBoGuard",
+      "searchable": 1,
+      "changeable": 1
+    },
+    {
+      "key": "DuanJuHaoKan",
+      "name": "🦅海东青┃短剧",
+      "type": 3,
+      "api": "csp_DuanJuHaoKanGuard",
+      "searchable": 1,
+      "changeable": 1
+    },
+    {
+      "key": "LiveHuYa",
+      "name": "🐯海东青┃虎牙",
+      "type": 3,
+      "api": "csp_LiveHuYaGuard",
+      "searchable": 1,
+      "changeable": 1
+    },
+    {
+      "key": "LiveDouYu",
+      "name": "🐳海东青┃斗鱼",
+      "type": 3,
+      "api": "csp_LiveDouYuGuard",
+      "searchable": 1,
+      "changeable": 1
     },
     {
       "key": "push_agent",
@@ -123,13 +173,6 @@
     }
   ],
   "lives": [
-    {
-      "name": "牛二直播",
-      "type": 0,
-      "playerType": 2,
-      "url": "https://bc.188766.xyz/?ip=&mima=bingcha1130&json=true",
-      "ua": "bingcha/1.1 (mianfeifenxiang) "
-    },
     {
       "name": "IPv6直播",
       "type": 0,
