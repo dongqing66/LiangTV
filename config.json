@@ -1,36 +1,26 @@
 {
-  "spider": "https://aisearch.cdn.bcebos.com/fileManager/40aicoLgDtklAyS8-ZZBrA/1768364632745DMBl17.txt;md5;666c388986fe6906ba7ae7f47cd1928e",
   "sites": [
     {
       "key": "dongqing",
-      "name": "海东青自建影视库",
+      "name": "海东青在线",
       "type": 1,
       "api": "https://cj.lziapi.com/api.php/provide/vod/",
       "searchable": 1,
       "quickSearch": 1,
-      "categories": [
-        "4K电影",
-        "4K剧集",
-        "国产剧",
-        "动作片"
-      ]
+      "categories": ["4K电影", "4K剧集", "国产剧", "动作片"]
     },
     {
       "key": "hn_4k",
-      "name": "🚀自建┃红牛4K",
+      "name": "海东青┃红牛",
       "type": 1,
       "api": "https://www.hongniuzy2.com/api.php/provide/vod/",
       "searchable": 1,
       "quickSearch": 1,
-      "categories": [
-        "4K片源",
-        "动作片",
-        "科幻片"
-      ]
+      "categories": ["4K片源", "动作片", "科幻片"]
     },
     {
       "key": "ff_4k",
-      "name": "🚀自建┃非凡4K",
+      "name": "海东青┃非凡",
       "type": 1,
       "api": "http://cj.ffzyapi.com/api.php/provide/vod/",
       "searchable": 1,
@@ -38,188 +28,86 @@
     },
     {
       "key": "kc_4k",
-      "name": "🚀自建┃快车4K",
+      "name": "海东青┃快车",
       "type": 1,
       "api": "https://caiji.kczyapi.com/api.php/provide/vod/",
       "searchable": 1,
       "quickSearch": 1,
-      "categories": [
-        "国产剧",
-        "韩国剧",
-        "美国剧",
-        "动作片"
-      ]
-    },
-    {
-      "key": "sn_4k",
-      "name": "🚀自建┃索尼4K",
-      "type": 1,
-      "api": "https://suoniapi.com/api.php/provide/vod/",
-      "searchable": 1,
-      "quickSearch": 1
+      "categories": ["国产剧", "韩国剧", "美国剧", "动作片"]
     },
     {
       "key": "tk_4k",
-      "name": "🚀自建┃天空4K",
+      "name": "海东青┃天空",
       "type": 1,
       "api": "https://api.tiankongapi.com/api.php/provide/vod/",
       "searchable": 1,
       "quickSearch": 1
     },
     {
-      "key": "fs_4k",
-      "name": "🚀自建┃飞速4K",
+      "key": "zd_zy",
+      "name": "海东青┃最大",
       "type": 1,
-      "api": "https://www.feisuzyapi.com/api.php/provide/vod/",
+      "api": "https://zuidazy.com/api.php/provide/vod/",
       "searchable": 1,
       "quickSearch": 1
     },
     {
-      "key": "NewZhiZhen",
-      "name": "🦅海东青┃至臻",
-      "type": 3,
-      "api": "csp_NewZhiZhenGuard",
+      "key": "wl_zy",
+      "name": "海东青┃卧龙",
+      "type": 1,
+      "api": "https://collect.wolongzyw.com/api.php/provide/vod/",
       "searchable": 1,
-      "changeable": 1
+      "quickSearch": 1
     },
     {
-      "key": "NewGuanYing",
-      "name": "🦅海东青┃观影",
-      "type": 3,
-      "api": "csp_NewGuanYingGuard",
+      "key": "uk_zy",
+      "name": "海东青┃U酷",
+      "type": 1,
+      "api": "https://api.ukuapi.com/api.php/provide/vod/",
       "searchable": 1,
-      "changeable": 1,
-      "timeout": 120
-    },
-    {
-      "key": "NewHuBan",
-      "name": "🦅海东青┃虎斑",
-      "type": 3,
-      "api": "csp_NewHuBanGuard",
-      "searchable": 1,
-      "changeable": 1
-    },
-    {
-      "key": "WexHanXiaoQuan",
-      "name": "🦅海东青┃韩剧",
-      "type": 3,
-      "api": "csp_WexHanXiaoQuanGuard",
-      "searchable": 1,
-      "changeable": 1
-    },
-    {
-      "key": "WexGuaZi",
-      "name": "🦅海东青┃瓜子",
-      "type": 3,
-      "api": "csp_WexGuaZiGuard",
-      "searchable": 1,
-      "changeable": 1
-    },
-    {
-      "key": "WexJianPian",
-      "name": "🦅海东青┃贱片",
-      "type": 3,
-      "api": "csp_WexJianPianGuard",
-      "searchable": 1,
-      "changeable": 1
-    },
-    {
-      "key": "WexWenCai",
-      "name": "🦅海东青┃文才",
-      "type": 3,
-      "api": "csp_WexWenCaiGuard",
-      "searchable": 1,
-      "changeable": 1
-    },
-    {
-      "key": "WexReBo",
-      "name": "🦅海东青┃热播",
-      "type": 3,
-      "api": "csp_WexReBoGuard",
-      "searchable": 1,
-      "changeable": 1
-    },
-    {
-      "key": "DuanJuHaoKan",
-      "name": "🦅海东青┃短剧",
-      "type": 3,
-      "api": "csp_DuanJuHaoKanGuard",
-      "searchable": 1,
-      "changeable": 1
-    },
-    {
-      "key": "LiveHuYa",
-      "name": "🐯海东青┃虎牙",
-      "type": 3,
-      "api": "csp_LiveHuYaGuard",
-      "searchable": 1,
-      "changeable": 1
-    },
-    {
-      "key": "LiveDouYu",
-      "name": "🐳海东青┃斗鱼",
-      "type": 3,
-      "api": "csp_LiveDouYuGuard",
-      "searchable": 1,
-      "changeable": 1
-    },
-    {
-      "key": "push_agent",
-      "name": "📲手机┃推送",
-      "type": 3,
-      "api": "csp_PushGuard",
-      "searchable": 1,
-      "changeable": 0
+      "quickSearch": 1
     }
   ],
   "lives": [
     {
-      "name": "IPv6直播",
+      "name": "央视卫视",
       "type": 0,
-      "url": "https://mirror.ghproxy.com/https://raw.githubusercontent.com/fanmingming/live/main/tv/m3u/ipv6.m3u",
+      "url": "https://ghproxy.cc/https://raw.githubusercontent.com/YueChan/Live/main/IPTV.m3u",
       "playerType": 1
-    }
-  ],
-  "rules": [
-    {
-      "name": "proxy",
-      "hosts": [
-        "raw.githubusercontent.com",
-        "googlevideo.com",
-        "cdn.v82u1l.com",
-        "cdn.iz8qkg.com",
-        "cdn.kin6c1.com",
-        "c.biggggg.com",
-        "c.olddddd.com",
-        "haiwaikan.com",
-        "www.histar.tv",
-        "youtube.com",
-        "uhibo.com",
-        ".*boku.*",
-        ".*nivod.*",
-        ".*ulivetv.*"
-      ]
     },
     {
-      "name": "抖音嗅探",
-      "hosts": [
-        "douyin.com"
-      ],
-      "regex": [
-        "is_play_url="
-      ]
+      "name": "港澳台",
+      "type": 0,
+      "url": "https://ghproxy.cc/https://raw.githubusercontent.com/YueChan/Live/main/Global.m3u",
+      "playerType": 1
+    },
+    {
+      "name": "备用直播",
+      "type": 0,
+      "url": "https://ghproxy.cc/https://raw.githubusercontent.com/Ftindy/IPTV-URL/main/IPV4.m3u",
+      "playerType": 1
     }
   ],
   "parses": [
     {
-      "name": "聚合1",
+      "name": "聚合",
       "type": 0,
+      "url": "https://jx.quankan.app/?url="
+    },
+    {
+      "name": "虾米",
+      "type": 1,
       "url": "https://jx.xmflv.com/?url="
     },
     {
-      "name": "聚合2",
-      "type": 0,
-      "url": "https://jx.quankan.app/?url="
+      "name": "JSON",
+      "type": 1,
+      "url": "https://jx.jsonplayer.com/player/?url="
+    },
+    {
+      "name": "M3U8",
+      "type": 1,
+      "url": "https://jx.m3u8.tv/jiexi/?url="
     }
   ]
 }
