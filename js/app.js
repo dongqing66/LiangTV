@@ -744,7 +744,8 @@ async function search() {
                 `data-api-url="${item.api_url.replace(/"/g, '&quot;')}"` : '';
 
             // 修改为水平卡片布局，图片在左侧，文本在右侧，并优化样式
-            const hasCover = item.vod_pic && item.vod_pic.startsWith('http');
+            // 支持 http, https 以及 // 开头的协议相对链接
+            const hasCover = item.vod_pic && (item.vod_pic.startsWith('http') || item.vod_pic.startsWith('//'));
 
             return `
                 <div class="card-hover bg-[#111] rounded-lg overflow-hidden cursor-pointer transition-all hover:scale-[1.02] h-full shadow-sm hover:shadow-md" 
