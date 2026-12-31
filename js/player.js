@@ -218,7 +218,7 @@ function initializePageContent() {
     }
 
     // 设置页面标题
-    document.title = currentVideoTitle + ' - Liangtv播放器';
+    document.title = currentVideoTitle + ' - LiangTV 播放器';
     document.getElementById('videoTitle').textContent = currentVideoTitle;
 
     // 初始化播放器
@@ -481,6 +481,12 @@ function initPlayer(videoUrl) {
                     }
                 }
 
+                // 清理上一次起播守护定时器
+                if (window._playbackWatchdogTimer) {
+                    clearTimeout(window._playbackWatchdogTimer);
+                    window._playbackWatchdogTimer = null;
+                }
+
                 // 创建新的HLS实例
                 const hls = new Hls(hlsConfig);
                 currentHls = hls;
@@ -489,23 +495,45 @@ function initPlayer(videoUrl) {
                 let errorDisplayed = false;
                 // 跟踪是否有错误发生
                 let errorCount = 0;
+                // 跟踪网络错误重试次数，避免 404/失效源无限死转圈
+                let networkRetryCount = 0;
                 // 跟踪视频是否开始播放
                 let playbackStarted = false;
                 // 跟踪视频是否出现bufferAppendError
                 let bufferAppendErrorCount = 0;
 
-                // 监听视频播放事件
-                video.addEventListener('playing', function () {
+                const clearPlaybackWatchdog = () => {
+                    if (window._playbackWatchdogTimer) {
+                        clearTimeout(window._playbackWatchdogTimer);
+                        window._playbackWatchdogTimer = null;
+                    }
+                };
+
+                // 起播 12 秒守护：若仍无任何画面帧，直接提示用户一键切换其他线路
+                window._playbackWatchdogTimer = setTimeout(() => {
+                    if (!playbackStarted && video.readyState < 2 && !errorDisplayed) {
+                        errorDisplayed = true;
+                        showError('当前线路加载过慢，建议一键切换其他线路');
+                    }
+                }, 12000);
+
+                // 监听视频已加载出首帧/开始播放事件
+                const markPlaybackReady = function () {
                     playbackStarted = true;
-                    document.getElementById('player-loading').style.display = 'none';
-                    document.getElementById('error').style.display = 'none';
-                });
+                    clearPlaybackWatchdog();
+                    const loadingEl = document.getElementById('player-loading');
+                    if (loadingEl) loadingEl.style.display = 'none';
+                    const errorEl = document.getElementById('error');
+                    if (errorEl) errorEl.style.display = 'none';
+                };
+                video.addEventListener('playing', markPlaybackReady);
+                video.addEventListener('loadeddata', markPlaybackReady);
+                video.addEventListener('canplay', markPlaybackReady);
 
                 // 监听视频进度事件
                 video.addEventListener('timeupdate', function () {
                     if (video.currentTime > 1) {
-                        // 视频进度超过1秒，隐藏错误（如果存在）
-                        document.getElementById('error').style.display = 'none';
+                        markPlaybackReady();
                     }
                 });
 
@@ -551,10 +579,25 @@ function initPlayer(videoUrl) {
 
                     // 如果是致命错误，且视频未播放
                     if (data.fatal && !playbackStarted) {
-                        // 尝试恢复错误
+                        const httpCode = data.response && data.response.code;
+                        // 明确 403/404/410 或网络错误连续失败 2 次，不再无限转圈
+                        const isDeadSource = httpCode === 404 || httpCode === 403 || httpCode === 410;
+
                         switch (data.type) {
                             case Hls.ErrorTypes.NETWORK_ERROR:
-                                hls.startLoad();
+                                networkRetryCount++;
+                                if (isDeadSource || networkRetryCount >= 2) {
+                                    clearPlaybackWatchdog();
+                                    try { hls.stopLoad(); } catch (e) {}
+                                    if (!errorDisplayed) {
+                                        errorDisplayed = true;
+                                        showError(isDeadSource
+                                            ? `当前线路视频已失效 (HTTP ${httpCode})，请切换其他线路`
+                                            : '当前线路无法连接，请切换其他线路');
+                                    }
+                                } else {
+                                    hls.startLoad();
+                                }
                                 break;
                             case Hls.ErrorTypes.MEDIA_ERROR:
                                 hls.recoverMediaError();
@@ -562,6 +605,7 @@ function initPlayer(videoUrl) {
                             default:
                                 // 仅在多次恢复尝试后显示错误
                                 if (errorCount > 3 && !errorDisplayed) {
+                                    clearPlaybackWatchdog();
                                     errorDisplayed = true;
                                     showError('视频加载失败，可能是格式不兼容或源不可用');
                                 }
