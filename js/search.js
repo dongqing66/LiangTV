@@ -56,7 +56,19 @@ async function searchByAPIAndKeyWord(apiId, query) {
         // 获取总页数
         const pageCount = data.pagecount || 1;
         // 确定需要获取的额外页数 (最多获取maxPages页)
-        const pagesToFetch = Math.min(pageCount - 1, API_CONFIG.search.maxPages - 1);
+        let pagesToFetch = Math.min(pageCount - 1, API_CONFIG.search.maxPages - 1);
+
+        // 防御模糊拆字/忽略搜索词的资源站：若第 1 页已出现大量无关结果，说明后续页均为噪音，停止继续翻页
+        if (pagesToFetch > 0 && query && results.length > 0) {
+            const normalizedQuery = query.trim().toLowerCase();
+            const matchedCount = results.filter(item =>
+                (item.vod_name || '').toLowerCase().includes(normalizedQuery)
+            ).length;
+            const matchRatio = matchedCount / results.length;
+            if ((matchedCount === 0 && pageCount > 5) || (results.length >= 10 && matchRatio < 0.3)) {
+                pagesToFetch = 0;
+            }
+        }
         
         // 如果有额外页数，获取更多页的结果
         if (pagesToFetch > 0) {

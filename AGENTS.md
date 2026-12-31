@@ -1,0 +1,33 @@
+# LiangTV 项目规范
+
+## 项目简介
+- **项目名称**：LiangTV（基于 LibreTV 定制的在线视频搜索与播放平台）
+- **线上地址**：`https://video.520326.xyz`
+- **部署方式**：Cloudflare Pages（推送 `main` 分支自动部署），依赖 `functions/_middleware.js`（注入 `PASSWORD` 哈希）与 `functions/proxy/[[path]].js`（服务端代理）
+- **技术栈**：纯前端静态页面（HTML + Tailwind CSS + 原生 ES/JS）+ Cloudflare Pages Functions
+
+## 目录结构约定
+- `index.html` / `player.html` / `watch.html` / `about.html`：前端页面入口
+- `js/config.js`：全局配置与内置影视采集源（`API_SITES`、`API_CONFIG`）
+- `js/customer_site.js`：额外扩展采集源
+- `js/search.js`：单源分页搜索请求逻辑
+- `js/app.js`：数据源选择、搜索聚合、结果过滤与排序、详情展示
+- `js/api.js`：拦截 `/api/*` 请求并转发到 `/proxy/*`（含详情页集数提取）
+- `js/douban.js`：首页豆瓣热门推荐与海报加载
+- `js/proxy-auth.js` / `js/password.js`：访问密码与代理请求鉴权
+- `functions/proxy/[[path]].js`：Cloudflare Pages 代理函数（同时代理 JSON 接口、M3U8 播放列表、以及二进制图片/媒体流）
+- `config.json`：TVBox 等外部客户端用的独立接口配置（**不**被网页端 `js/config.js` 读取）
+
+## 关键踩坑记录
+- **豆瓣海报防盗链与代理损坏**：豆瓣对无 Referer 的图片直连返回 `418`，兜底走 `/proxy/` 时前端必须通过 `ProxyAuth.addAuthToProxyUrl()` 附带鉴权参数；服务端代理对图片等二进制响应**禁止**调用 `response.text()`（会破坏 JPEG/PNG 字节头），必须透传二进制流，且回源 `doubanio.com` 时需带 `Referer: https://movie.douban.com/`。
+- **采集源分页风暴与无关结果**：部分采集源（如 `zuid` 忽略 `wd`、`bfzy`/`lzi` 拆字模糊匹配）会返回几十到几千页不相关结果；前端必须限制 `maxPages` 并对结果按搜索词做相关性过滤与置顶排序。
+- **多播放源取 m3u8 组**：采集站 JSON 的 `vod_play_url` 用 `$$$` 分隔多个播放组，第 1 组有时是网页链接而非 `.m3u8`，应优先选取包含 `.m3u8` 的播放组。
+
+## 改动类型 → 必跑命令（证据门槛）
+
+| 改动类型 | 必跑验证命令 |
+|---|---|
+| 修改 `js/*.js` 前端脚本 | `node --check <改动文件>`（逐个检查语法）+ 本地模拟/单元测试验证核心函数逻辑 |
+| 修改 `functions/proxy/[[path]].js` 代理函数 | `node --check functions/proxy/[[path]].js` + 用 Node 加载 `onRequest` 实测二进制图片透传、鉴权拒绝与 M3U8/JSON 代理 |
+| 增删/修改 `js/config.js` 视频源 | 实测保留的所有视频源搜索接口与详情接口返回可用数据 |
+| 仅修改文档（`AGENTS.md`/`ROADMAP.md`） | 无需跑代码验证命令 |

@@ -152,9 +152,9 @@ async function handleApiRequest(url) {
                     // 分割不同播放源
                     const playSources = videoDetail.vod_play_url.split('$$$');
                     
-                    // 提取第一个播放源的集数（通常为主要源）
+                    // 优先选择包含 .m3u8 链接的播放源组（部分采集站第 1 组为网页分享链接，第 2 组才是 m3u8）
                     if (playSources.length > 0) {
-                        const mainSource = playSources[0];
+                        const mainSource = playSources.find(src => /\.m3u8/i.test(src)) || playSources[0];
                         const episodeList = mainSource.split('#');
                         
                         // 从每个集数中提取URL

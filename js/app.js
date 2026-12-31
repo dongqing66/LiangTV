@@ -1,6 +1,76 @@
+// 默认选中的稳定可用资源站
+const DEFAULT_SELECTED_APIS = ["dyttzy", "ruyi", "ffzy", "jisu", "zy360"];
+
 // 全局变量
-let selectedAPIs = JSON.parse(localStorage.getItem('selectedAPIs') || '["tyyszy","dyttzy", "bfzy", "ruyi"]'); // 默认选中资源
+let selectedAPIs = JSON.parse(localStorage.getItem('selectedAPIs') || JSON.stringify(DEFAULT_SELECTED_APIS)); // 默认选中资源
 let customAPIs = JSON.parse(localStorage.getItem('customAPIs') || '[]'); // 存储自定义API列表
+
+// 自动清理缓存中已下架/不存在的失效源，避免老用户浏览器继续请求死源
+function sanitizeSelectedAPIs() {
+    if (!Array.isArray(selectedAPIs)) {
+        selectedAPIs = [...DEFAULT_SELECTED_APIS];
+        localStorage.setItem('selectedAPIs', JSON.stringify(selectedAPIs));
+        return;
+    }
+    const validAPIs = selectedAPIs.filter(apiId => {
+        if (typeof apiId !== 'string') return false;
+        if (apiId.startsWith('custom_')) {
+            const idx = parseInt(apiId.replace('custom_', ''), 10);
+            return !isNaN(idx) && idx >= 0 && idx < customAPIs.length;
+        }
+        return Boolean(API_SITES && API_SITES[apiId]);
+    });
+
+    const nextAPIs = validAPIs.length > 0 ? validAPIs : [...DEFAULT_SELECTED_APIS];
+    if (nextAPIs.length !== selectedAPIs.length || nextAPIs.some((id, i) => id !== selectedAPIs[i])) {
+        selectedAPIs = nextAPIs;
+        localStorage.setItem('selectedAPIs', JSON.stringify(selectedAPIs));
+    }
+}
+
+// 规范化搜索文本（忽略大小写、空白和常见标点）
+function normalizeSearchText(str) {
+    return (str || '')
+        .toString()
+        .toLowerCase()
+        .replace(/[\s·•:：\-_—()（）\[\]【】《》'"“”‘’,，.。!?！？]/g, '');
+}
+
+// 按关键词相关性过滤拆字噪音并置顶精准匹配结果
+function filterAndSortSearchResults(results, query) {
+    if (!Array.isArray(results) || results.length === 0) return [];
+    const rawQuery = (query || '').trim().toLowerCase();
+    const normQuery = normalizeSearchText(query);
+    if (!rawQuery) return results;
+
+    const getMatchRank = (item) => {
+        const rawName = (item.vod_name || '').toString().trim().toLowerCase();
+        const normName = normalizeSearchText(rawName);
+        if (rawName === rawQuery || (normQuery && normName === normQuery)) return 0; // 完全匹配
+        const strippedYearName = normalizeSearchText(rawName.replace(/[\s(（\[]*(19|20)\d{2}[\s)）\]]*$/g, ''));
+        if (normQuery && strippedYearName === normQuery) return 1; // 片名+年份后缀（如 九门2026 / 九门(2026)）
+        if (rawName.startsWith(rawQuery) || (normQuery && normName.startsWith(normQuery))) return 2; // 前缀匹配
+        if (rawName.includes(rawQuery) || (normQuery && normName.includes(normQuery))) return 3; // 包含匹配
+        return 4; // 未包含完整关键词（拆字噪音或别名）
+    };
+
+    const ranked = results.map(item => ({ item, rank: getMatchRank(item) }));
+    const hasRelevantMatch = ranked.some(entry => entry.rank < 4);
+
+    // 如果存在真正包含搜索词的结果，过滤掉拆字模糊匹配塞进来的无关垃圾片；否则保留原结果兜底
+    const filtered = hasRelevantMatch ? ranked.filter(entry => entry.rank < 4) : ranked;
+
+    filtered.sort((a, b) => {
+        if (a.rank !== b.rank) return a.rank - b.rank;
+        const lenDiff = (a.item.vod_name || '').length - (b.item.vod_name || '').length;
+        if (lenDiff !== 0) return lenDiff;
+        const nameCompare = (a.item.vod_name || '').localeCompare(b.item.vod_name || '');
+        if (nameCompare !== 0) return nameCompare;
+        return (a.item.source_name || '').localeCompare(b.item.source_name || '');
+    });
+
+    return filtered.map(entry => entry.item);
+}
 
 // 添加当前播放的集数索引
 let currentEpisodeIndex = 0;
@@ -13,22 +83,10 @@ let episodesReversed = false;
 
 // 页面初始化
 document.addEventListener('DOMContentLoaded', function () {
-    // 初始化API复选框
-    initAPICheckboxes();
-
-    // 初始化自定义API列表
-    renderCustomAPIsList();
-
-    // 初始化显示选中的API数量
-    updateSelectedApiCount();
-
-    // 渲染搜索历史
-    renderSearchHistory();
-
     // 设置默认API选择（如果是第一次加载）
     if (!localStorage.getItem('hasInitializedDefaults')) {
-        // 默认选中资源
-        selectedAPIs = ["tyyszy", "bfzy", "dyttzy", "ruyi"];
+        // 默认选中稳定可用资源
+        selectedAPIs = [...DEFAULT_SELECTED_APIS];
         localStorage.setItem('selectedAPIs', JSON.stringify(selectedAPIs));
 
         // 默认选中过滤开关
@@ -41,6 +99,21 @@ document.addEventListener('DOMContentLoaded', function () {
         // 标记已初始化默认值
         localStorage.setItem('hasInitializedDefaults', 'true');
     }
+
+    // 清理旧缓存里已下架的失效源
+    sanitizeSelectedAPIs();
+
+    // 初始化API复选框
+    initAPICheckboxes();
+
+    // 初始化自定义API列表
+    renderCustomAPIsList();
+
+    // 初始化显示选中的API数量
+    updateSelectedApiCount();
+
+    // 渲染搜索历史
+    renderSearchHistory();
 
     // 设置黄色内容过滤器开关初始状态
     const yellowFilterToggle = document.getElementById('yellowFilterToggle');
@@ -656,15 +729,18 @@ async function search() {
             }
         });
 
-        // 对搜索结果进行排序：按名称优先，名称相同时按接口源排序
-        allResults.sort((a, b) => {
-            // 首先按照视频名称排序
-            const nameCompare = (a.vod_name || '').localeCompare(b.vod_name || '');
-            if (nameCompare !== 0) return nameCompare;
-            
-            // 如果名称相同，则按照来源排序
-            return (a.source_name || '').localeCompare(b.source_name || '');
-        });
+        // 处理搜索结果过滤：如果启用了黄色内容过滤，先过滤敏感分类
+        const yellowFilterEnabled = localStorage.getItem('yellowFilterEnabled') === 'true';
+        if (yellowFilterEnabled) {
+            const banned = ['伦理片', '福利', '里番动漫', '门事件', '萝莉少女', '制服诱惑', '国产传媒', 'cosplay', '黑丝诱惑', '无码', '日本无码', '有码', '日本有码', 'SWAG', '网红主播', '色情片', '同性片', '福利视频', '福利片'];
+            allResults = allResults.filter(item => {
+                const typeName = item.type_name || '';
+                return !banned.some(keyword => typeName.includes(keyword));
+            });
+        }
+
+        // 过滤模糊拆字噪音，并按关键词相关性置顶排序
+        allResults = filterAndSortSearchResults(allResults, query);
 
         // 更新搜索结果计数
         const searchResultsCount = document.getElementById('searchResultsCount');
@@ -716,16 +792,6 @@ async function search() {
         } catch (e) {
             console.error('更新浏览器历史失败:', e);
             // 如果更新URL失败，继续执行搜索
-        }
-
-        // 处理搜索结果过滤：如果启用了黄色内容过滤，则过滤掉分类含有敏感内容的项目
-        const yellowFilterEnabled = localStorage.getItem('yellowFilterEnabled') === 'true';
-        if (yellowFilterEnabled) {
-            const banned = ['伦理片', '福利', '里番动漫', '门事件', '萝莉少女', '制服诱惑', '国产传媒', 'cosplay', '黑丝诱惑', '无码', '日本无码', '有码', '日本有码', 'SWAG', '网红主播', '色情片', '同性片', '福利视频', '福利片'];
-            allResults = allResults.filter(item => {
-                const typeName = item.type_name || '';
-                return !banned.some(keyword => typeName.includes(keyword));
-            });
         }
 
         // 添加XSS保护，使用textContent和属性转义
