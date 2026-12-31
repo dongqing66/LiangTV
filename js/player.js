@@ -243,13 +243,18 @@ function initializePageContent() {
     // 更新排序按钮状态
     updateOrderButton();
 
+    // 初始化跳过片头按钮状态
+    updateSkipIntroUI();
+
     // 添加对进度条的监听，确保点击准确跳转
     setTimeout(() => {
         setupProgressBarPreciseClicks();
     }, 1000);
 
-    // 添加键盘快捷键事件监听
+    // 添加键盘快捷键事件监听（含长按右箭头临时倍速）
     document.addEventListener('keydown', handleKeyboardShortcuts);
+    document.addEventListener('keyup', handleKeyboardKeyUp);
+    window.addEventListener('blur', stopKeyboardSpeedBoost);
 
     // 添加页面离开事件监听，保存播放位置
     window.addEventListener('beforeunload', saveCurrentProgress);
@@ -281,6 +286,143 @@ function initializePageContent() {
     }, 200);
 }
 
+// === 记住倍速 / 按剧自动跳过片头 / 电脑长按右箭头临时倍速 ===
+const PREFERRED_RATE_KEY = 'preferredPlaybackRate';
+const INTRO_SKIP_MAP_KEY = 'introSkipMap';
+const KEYBOARD_BOOST_RATE = 2.5;
+const KEYBOARD_LONG_PRESS_MS = 250;
+
+window._isTempSpeedBoostActive = false;
+let rightArrowPressTimer = null;
+let rightArrowPressedAt = 0;
+let keyboardOriginalRate = 1.0;
+
+function getPreferredPlaybackRate() {
+    try {
+        const val = parseFloat(localStorage.getItem(PREFERRED_RATE_KEY));
+        if (!isNaN(val) && val >= 0.5 && val <= 3.0) {
+            return val;
+        }
+    } catch (e) {}
+    return 1.0;
+}
+
+function savePreferredPlaybackRate(rate) {
+    if (window._isTempSpeedBoostActive) return;
+    if (typeof rate !== 'number' || isNaN(rate) || rate < 0.5 || rate > 3.0) return;
+    try {
+        localStorage.setItem(PREFERRED_RATE_KEY, String(rate));
+    } catch (e) {}
+}
+
+function applyPreferredPlaybackRate() {
+    if (!art || !art.video) return;
+    const rate = getPreferredPlaybackRate();
+    if (rate !== 1.0 && Math.abs(art.video.playbackRate - rate) > 0.01) {
+        try {
+            art.playbackRate = rate;
+            art.video.playbackRate = rate;
+        } catch (e) {}
+    }
+}
+
+function getIntroSkipMap() {
+    try {
+        const raw = localStorage.getItem(INTRO_SKIP_MAP_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+    } catch (e) {
+        return {};
+    }
+}
+
+function getIntroSkipSeconds(title = currentVideoTitle) {
+    if (!title) return 0;
+    const map = getIntroSkipMap();
+    const sec = parseInt(map[title], 10);
+    return (!isNaN(sec) && sec > 0 && sec <= 600) ? sec : 0;
+}
+
+function setIntroSkipSeconds(seconds, title = currentVideoTitle) {
+    if (!title) return;
+    const map = getIntroSkipMap();
+    if (seconds > 0) {
+        map[title] = Math.min(600, Math.max(5, Math.round(seconds)));
+        // 最多保留 100 部剧，避免 localStorage 膨胀
+        const keys = Object.keys(map);
+        if (keys.length > 100) {
+            delete map[keys[0]];
+        }
+    } else {
+        delete map[title];
+    }
+    try {
+        localStorage.setItem(INTRO_SKIP_MAP_KEY, JSON.stringify(map));
+    } catch (e) {}
+    updateSkipIntroUI();
+}
+
+function formatIntroTime(seconds) {
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function updateSkipIntroUI() {
+    const labelEl = document.getElementById('skipIntroLabel');
+    const clearBtn = document.getElementById('clearSkipIntroBtn');
+    const mainBtn = document.getElementById('skipIntroBtn');
+    if (!labelEl || !mainBtn) return;
+
+    const sec = getIntroSkipSeconds();
+    if (sec > 0) {
+        labelEl.textContent = `跳片头 ${formatIntroTime(sec)}`;
+        mainBtn.classList.add('border-pink-500/70', 'text-pink-300');
+        mainBtn.title = '点击将当前播放时间更新为新的片头时长';
+        if (clearBtn) clearBtn.classList.remove('hidden');
+    } else {
+        labelEl.textContent = '跳过片头';
+        mainBtn.classList.remove('border-pink-500/70', 'text-pink-300');
+        mainBtn.title = '片头结束时点一下，后续每集自动跳过';
+        if (clearBtn) clearBtn.classList.add('hidden');
+    }
+}
+
+function setCurrentAsIntroSkip() {
+    const cur = (art && art.video && !isNaN(art.video.currentTime)) ? Math.floor(art.video.currentTime) : 0;
+    const targetSec = (cur >= 5 && cur <= 600) ? cur : 90;
+    setIntroSkipSeconds(targetSec);
+    if (typeof showToast === 'function') {
+        showToast(
+            cur >= 5 && cur <= 600
+                ? `已记住片头 ${formatIntroTime(targetSec)}，后续每集自动跳过`
+                : `已设默认跳过片头 ${formatIntroTime(targetSec)}（播到片头结束再点可精确更新）`,
+            'success'
+        );
+    }
+}
+
+function clearCurrentIntroSkip(e) {
+    if (e) e.stopPropagation();
+    setIntroSkipSeconds(0);
+    if (typeof showToast === 'function') {
+        showToast('已关闭本剧跳过片头', 'info');
+    }
+}
+
+function stopKeyboardSpeedBoost() {
+    if (rightArrowPressTimer) {
+        clearTimeout(rightArrowPressTimer);
+        rightArrowPressTimer = null;
+    }
+    rightArrowPressedAt = 0;
+    if (window._isTempSpeedBoostActive && art && art.video) {
+        art.video.playbackRate = keyboardOriginalRate;
+        window._isTempSpeedBoostActive = false;
+        showSpeedHint(keyboardOriginalRate);
+    }
+}
+
 // 处理键盘快捷键
 function handleKeyboardShortcuts(e) {
     // 忽略输入框中的按键事件
@@ -293,6 +435,7 @@ function handleKeyboardShortcuts(e) {
             showShortcutHint('上一集', 'left');
             e.preventDefault();
         }
+        return;
     }
 
     // Alt + 右箭头 = 下一集
@@ -302,6 +445,7 @@ function handleKeyboardShortcuts(e) {
             showShortcutHint('下一集', 'right');
             e.preventDefault();
         }
+        return;
     }
 
     // 左箭头 = 快退
@@ -311,15 +455,26 @@ function handleKeyboardShortcuts(e) {
             showShortcutHint('快退', 'left');
             e.preventDefault();
         }
+        return;
     }
 
-    // 右箭头 = 快进
+    // 右箭头 = 短按快进 5 秒 / 长按临时 2.5 倍速快进
     if (!e.altKey && e.key === 'ArrowRight') {
-        if (art && art.currentTime < art.duration - 5) {
-            art.currentTime += 5;
-            showShortcutHint('快进', 'right');
-            e.preventDefault();
-        }
+        e.preventDefault();
+        if (e.repeat) return;
+        if (!art || !art.video) return;
+
+        rightArrowPressedAt = Date.now();
+        if (rightArrowPressTimer) clearTimeout(rightArrowPressTimer);
+        rightArrowPressTimer = setTimeout(() => {
+            rightArrowPressTimer = null;
+            if (!art || !art.video || art.video.paused) return;
+            keyboardOriginalRate = art.video.playbackRate || getPreferredPlaybackRate();
+            window._isTempSpeedBoostActive = true;
+            art.video.playbackRate = KEYBOARD_BOOST_RATE;
+            showSpeedHint(KEYBOARD_BOOST_RATE);
+        }, KEYBOARD_LONG_PRESS_MS);
+        return;
     }
 
     // 上箭头 = 音量+
@@ -329,6 +484,7 @@ function handleKeyboardShortcuts(e) {
             showShortcutHint('音量+', 'up');
             e.preventDefault();
         }
+        return;
     }
 
     // 下箭头 = 音量-
@@ -338,6 +494,7 @@ function handleKeyboardShortcuts(e) {
             showShortcutHint('音量-', 'down');
             e.preventDefault();
         }
+        return;
     }
 
     // 空格 = 播放/暂停
@@ -347,6 +504,7 @@ function handleKeyboardShortcuts(e) {
             showShortcutHint('播放/暂停', 'play');
             e.preventDefault();
         }
+        return;
     }
 
     // f 键 = 切换全屏
@@ -357,6 +515,27 @@ function handleKeyboardShortcuts(e) {
             e.preventDefault();
         }
     }
+}
+
+// 键盘松开处理：短按右箭头快进 5 秒，长按松手恢复原倍速
+function handleKeyboardKeyUp(e) {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    if (e.key !== 'ArrowRight' || e.altKey) return;
+
+    if (window._isTempSpeedBoostActive) {
+        stopKeyboardSpeedBoost();
+        return;
+    }
+
+    if (rightArrowPressTimer) {
+        clearTimeout(rightArrowPressTimer);
+        rightArrowPressTimer = null;
+        if (art && art.currentTime < art.duration - 5) {
+            art.currentTime += 5;
+            showShortcutHint('快进', 'right');
+        }
+    }
+    rightArrowPressedAt = 0;
 }
 
 // 显示快捷键提示
@@ -678,9 +857,17 @@ function initPlayer(videoUrl) {
         }
     }
 
-    // 播放器加载完成后初始隐藏工具栏
+    // 播放器加载完成后初始隐藏工具栏，并自动恢复用户偏好倍速
     art.on('ready', () => {
         hideControls();
+        applyPreferredPlaybackRate();
+    });
+
+    // 用户手动切换倍速时自动记住（临时长按倍速不覆盖偏好）
+    art.on('video:ratechange', () => {
+        if (art && art.video && !window._isTempSpeedBoostActive) {
+            savePreferredPlaybackRate(art.video.playbackRate);
+        }
     });
 
     // 全屏 Web 模式处理
@@ -696,6 +883,9 @@ function initPlayer(videoUrl) {
     art.on('video:loadedmetadata', function() {
         document.getElementById('player-loading').style.display = 'none';
         videoHasEnded = false; // 视频加载时重置结束标志
+        applyPreferredPlaybackRate();
+        let restoredPosition = false;
+
         // 优先使用URL传递的position参数
         const urlParams = new URLSearchParams(window.location.search);
         const savedPosition = parseInt(urlParams.get('position') || '0');
@@ -704,6 +894,7 @@ function initPlayer(videoUrl) {
             // 如果URL中有有效的播放位置参数，直接使用它
             art.currentTime = savedPosition;
             showPositionRestoreHint(savedPosition);
+            restoredPosition = true;
         } else {
             // 否则尝试从本地存储恢复播放进度
             try {
@@ -719,9 +910,21 @@ function initPlayer(videoUrl) {
                     ) {
                         art.currentTime = progress.position;
                         showPositionRestoreHint(progress.position);
+                        restoredPosition = true;
                     }
                 }
             } catch (e) {
+            }
+        }
+
+        // 若本集为新开/自动连播且用户为本剧设置了片头时长，自动跳过片头
+        if (!restoredPosition && art.duration > 0) {
+            const introSec = getIntroSkipSeconds();
+            if (introSec > 0 && introSec < art.duration - 10) {
+                art.currentTime = introSec;
+                if (typeof showToast === 'function') {
+                    showToast(`已自动跳过片头 ${formatIntroTime(introSec)}`, 'info');
+                }
             }
         }
 
@@ -1363,7 +1566,8 @@ function setupLongPressSpeedControl() {
                 return;
             }
 
-            // 长按超过500ms，设置为3倍速
+            // 长按超过500ms，设置为3倍速（标记临时倍速避免覆盖偏好倍速）
+            window._isTempSpeedBoostActive = true;
             art.video.playbackRate = 3.0;
             isLongPress = true;
             showSpeedHint(3.0);
@@ -1385,6 +1589,7 @@ function setupLongPressSpeedControl() {
         if (isLongPress) {
             art.video.playbackRate = originalPlaybackRate;
             isLongPress = false;
+            window._isTempSpeedBoostActive = false;
             showSpeedHint(originalPlaybackRate);
 
             // 阻止长按后的点击事件
@@ -1405,6 +1610,7 @@ function setupLongPressSpeedControl() {
         if (isLongPress) {
             art.video.playbackRate = originalPlaybackRate;
             isLongPress = false;
+            window._isTempSpeedBoostActive = false;
         }
     });
 
@@ -1420,6 +1626,7 @@ function setupLongPressSpeedControl() {
         if (isLongPress) {
             art.video.playbackRate = originalPlaybackRate;
             isLongPress = false;
+            window._isTempSpeedBoostActive = false;
         }
 
         if (longPressTimer) {
