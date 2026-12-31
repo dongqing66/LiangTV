@@ -1,90 +1,92 @@
 {
   "sites": [
     {
-      "key": "dongqing",
-      "name": "海东青在线",
-      "type": 1,
-      "api": "https://cj.lziapi.com/api.php/provide/vod/",
-      "searchable": 1,
-      "quickSearch": 1,
-      "categories": ["4K电影", "4K剧集", "国产剧", "动作片"]
-    },
-    {
-      "key": "hn_4k",
+      "key": "hn_zy",
       "name": "海东青┃红牛",
       "type": 1,
       "api": "https://www.hongniuzy2.com/api.php/provide/vod/",
       "searchable": 1,
       "quickSearch": 1,
-      "categories": ["4K片源", "动作片", "科幻片"]
+      "filterable": 1
     },
     {
-      "key": "ff_4k",
+      "key": "ikun_zy",
+      "name": "海东青┃iKun",
+      "type": 1,
+      "api": "https://ikunzyapi.com/api.php/provide/vod/",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1
+    },
+    {
+      "key": "ff_zy",
       "name": "海东青┃非凡",
       "type": 1,
       "api": "http://cj.ffzyapi.com/api.php/provide/vod/",
       "searchable": 1,
-      "quickSearch": 1
+      "quickSearch": 1,
+      "filterable": 1
     },
     {
-      "key": "kc_4k",
-      "name": "海东青┃快车",
+      "key": "ry_zy",
+      "name": "海东青┃如意",
       "type": 1,
-      "api": "https://caiji.kczyapi.com/api.php/provide/vod/",
+      "api": "https://cj.rycjapi.com/api.php/provide/vod/",
       "searchable": 1,
       "quickSearch": 1,
-      "categories": ["国产剧", "韩国剧", "美国剧", "动作片"]
+      "filterable": 1
     },
     {
-      "key": "tk_4k",
-      "name": "海东青┃天空",
+      "key": "dytt_zy",
+      "name": "海东青┃电影天堂",
       "type": 1,
-      "api": "https://api.tiankongapi.com/api.php/provide/vod/",
+      "api": "http://caiji.dyttzyapi.com/api.php/provide/vod/",
       "searchable": 1,
-      "quickSearch": 1
+      "quickSearch": 1,
+      "filterable": 1
     },
     {
-      "key": "zd_zy",
-      "name": "海东青┃最大",
+      "key": "js_zy",
+      "name": "海东青┃极速",
       "type": 1,
-      "api": "https://zuidazy.com/api.php/provide/vod/",
+      "api": "https://jszyapi.com/api.php/provide/vod/",
       "searchable": 1,
-      "quickSearch": 1
+      "quickSearch": 1,
+      "filterable": 1
     },
     {
-      "key": "wl_zy",
-      "name": "海东青┃卧龙",
+      "key": "md_zy",
+      "name": "海东青┃魔都",
       "type": 1,
-      "api": "https://collect.wolongzyw.com/api.php/provide/vod/",
+      "api": "https://www.mdzyapi.com/api.php/provide/vod/",
       "searchable": 1,
-      "quickSearch": 1
+      "quickSearch": 1,
+      "filterable": 1
     },
     {
-      "key": "uk_zy",
-      "name": "海东青┃U酷",
+      "key": "lz_zy",
+      "name": "海东青┃量子",
       "type": 1,
-      "api": "https://api.ukuapi.com/api.php/provide/vod/",
+      "api": "https://cj.lziapi.com/api.php/provide/vod/",
       "searchable": 1,
-      "quickSearch": 1
+      "quickSearch": 1,
+      "filterable": 1
+    },
+    {
+      "key": "zy360",
+      "name": "海东青┃360",
+      "type": 1,
+      "api": "https://360zy.com/api.php/provide/vod/",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1
     }
   ],
   "lives": [
     {
       "name": "央视卫视",
       "type": 0,
-      "url": "https://ghproxy.cc/https://raw.githubusercontent.com/YueChan/Live/main/IPTV.m3u",
-      "playerType": 1
-    },
-    {
-      "name": "港澳台",
-      "type": 0,
-      "url": "https://ghproxy.cc/https://raw.githubusercontent.com/YueChan/Live/main/Global.m3u",
-      "playerType": 1
-    },
-    {
-      "name": "备用直播",
-      "type": 0,
-      "url": "https://ghproxy.cc/https://raw.githubusercontent.com/Ftindy/IPTV-URL/main/IPV4.m3u",
+      "url": "https://gh-proxy.com/https://raw.githubusercontent.com/YueChan/Live/main/IPTV.m3u",
       "playerType": 1
     }
   ],
