@@ -19,9 +19,10 @@ async function searchByAPIAndKeyWord(apiId, query) {
             apiName = API_SITES[apiId].name;
         }
         
-        // 添加超时处理
+        // 添加超时处理（默认 6 秒，避免单个慢源拖垮整体搜索）
+        const searchTimeout = (API_CONFIG && API_CONFIG.search && API_CONFIG.search.timeout) || 6000;
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 15000);
+        const timeoutId = setTimeout(() => controller.abort(), searchTimeout);
         
         // 添加鉴权参数到代理URL
         const proxiedUrl = await window.ProxyAuth?.addAuthToProxyUrl ? 
@@ -84,7 +85,7 @@ async function searchByAPIAndKeyWord(apiId, query) {
                 const pagePromise = (async () => {
                     try {
                         const pageController = new AbortController();
-                        const pageTimeoutId = setTimeout(() => pageController.abort(), 15000);
+                        const pageTimeoutId = setTimeout(() => pageController.abort(), searchTimeout);
                         
                         // 添加鉴权参数到代理URL
                         const proxiedPageUrl = await window.ProxyAuth?.addAuthToProxyUrl ? 

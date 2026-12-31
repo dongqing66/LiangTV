@@ -179,6 +179,9 @@ function hidePasswordModal() {
             document.getElementById('doubanArea').classList.remove('hidden');
             initDouban();
         }
+        if (typeof renderContinueWatching === 'function') {
+            renderContinueWatching();
+        }
     }
 }
 

@@ -75,11 +75,13 @@
             <div class="p-3 bg-[#151515] rounded-lg shadow-inner">
                 <label class="block text-sm font-medium text-gray-400 mb-3 border-b border-[#333] pb-1">数据源设置</label>
                 
-                <!-- 批量操作按钮 -->
-                <div class="flex space-x-2 mb-3">
+                <!-- 批量操作与源体检按钮 -->
+                <div class="flex flex-wrap gap-1.5 mb-3">
                     <button onclick="selectAllAPIs(true)" class="px-2 py-1 bg-[#333] hover:bg-[#444] text-white text-xs rounded">全选</button>
                     <button onclick="selectAllAPIs(false)" class="px-2 py-1 bg-[#333] hover:bg-[#444] text-white text-xs rounded">全不选</button>
                     <button onclick="selectAllAPIs(true, true)" class="px-2 py-1 bg-[#333] hover:bg-[#444] text-white text-xs rounded">全选普通资源</button>
+                    <button id="checkSourcesBtn" onclick="checkAllSourcesHealth()" class="px-2 py-1 bg-pink-600/80 hover:bg-pink-600 text-white text-xs rounded transition-colors">检测源状态</button>
+                    <button id="uncheckBadSourcesBtn" onclick="uncheckBadSources()" class="hidden px-2 py-1 bg-red-600/80 hover:bg-red-600 text-white text-xs rounded transition-colors">取消失效源</button>
                 </div>
                 
                 <!-- API选择区域 - 使用滚动区域 -->
@@ -239,6 +241,20 @@
                 </div>
             </div>
             
+            <!-- 首页继续观看快捷条：有观看历史时自动展示 -->
+            <div id="continueWatchingArea" class="w-full mt-6 mb-2 hidden">
+                <div class="mx-auto max-w-screen-xl px-2">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-lg font-bold text-white">继续观看</h2>
+                            <span id="continueWatchingCount" class="text-xs text-gray-500"></span>
+                        </div>
+                        <button onclick="toggleHistory(event)" class="text-xs text-gray-400 hover:text-white transition-colors">全部历史 →</button>
+                    </div>
+                    <div id="continueWatchingList" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5"></div>
+                </div>
+            </div>
+
             <!-- 豆瓣热门推荐区域: 默认隐藏，现在位于搜索区域下方，调整宽度 -->
             <div id="doubanArea" class="w-full my-8 hidden">
                 <div class="mx-auto max-w-screen-xl px-2">
@@ -275,7 +291,8 @@
             <!-- 搜索结果：初始隐藏 -->
             <div id="resultsArea" class="w-full hidden">
                 <div class="mx-auto max-w-7xl px-2"> <!-- 添加最大宽度限制并居中 -->
-                    <div class="flex justify-end items-center mb-4">
+                    <div class="flex justify-between items-center mb-4">
+                        <div id="searchProgress" class="text-xs text-gray-400"></div>
                         <div class="text-sm text-gray-400">
                             <span id="searchResultsCount">0</span> 个结果
                         </div>
@@ -414,15 +431,15 @@
         // 保存原始 js‑sha256 实现，避免被 password.js 覆盖
         window._jsSha256 = window.sha256;
     </script>
-    <script src="js/config.js?v=20261231-2"></script>
+    <script src="js/config.js?v=20261231-3"></script>
     <script src="js/proxy-auth.js?v=20261231"></script>
     <script src="js/customer_site.js?v=20261231"></script>
-    <script src="js/ui.js"></script>
+    <script src="js/ui.js?v=20261231-3"></script>
     <script src="js/api.js?v=20261231"></script>
     <script src="js/douban.js?v=20261231-2"></script>
-    <script src="js/password.js"></script>
-    <script src="js/search.js?v=20261231"></script>
-    <script src="js/app.js?v=20261231-2"></script>
+    <script src="js/password.js?v=20261231-3"></script>
+    <script src="js/search.js?v=20261231-3"></script>
+    <script src="js/app.js?v=20261231-3"></script>
 
     <!-- PWA 注册 -->
     <script src="js/pwa-register.js"></script>

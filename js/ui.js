@@ -494,6 +494,7 @@ function deleteHistoryItem(encodedUrl) {
 
         // 重新加载历史记录显示
         loadViewingHistory();
+        renderContinueWatching();
 
         // 显示成功提示
         showToast('已删除该记录', 'success');
@@ -760,6 +761,7 @@ function addToViewingHistory(videoInfo) {
 
         // 保存到本地存储
         localStorage.setItem('viewingHistory', JSON.stringify(history));
+        renderContinueWatching();
     } catch (e) {
         // console.error('保存观看历史失败:', e);
     }
@@ -770,12 +772,124 @@ function clearViewingHistory() {
     try {
         localStorage.removeItem('viewingHistory');
         loadViewingHistory(); // 重新加载空的历史记录
+        renderContinueWatching();
         showToast('观看历史已清空', 'success');
     } catch (e) {
         // console.error('清除观看历史失败:', e);
         showToast('清除观看历史失败', 'error');
     }
 }
+
+// 首页继续观看快捷条：直接点击续播（按索引读取原始记录，避免标题特殊字符转义问题）
+function playContinueWatchingItem(index) {
+    const history = getViewingHistory();
+    const item = history[index];
+    if (!item) return;
+    playFromHistory(item.url, item.title || '', item.episodeIndex || 0, item.playbackPosition || 0);
+}
+
+// 渲染首页「继续观看」快捷条（无记录或搜索中自动隐藏）
+function renderContinueWatching() {
+    const area = document.getElementById('continueWatchingArea');
+    const listEl = document.getElementById('continueWatchingList');
+    const countEl = document.getElementById('continueWatchingCount');
+    if (!area || !listEl) return;
+
+    const resultsArea = document.getElementById('resultsArea');
+    const isSearching = resultsArea && !resultsArea.classList.contains('hidden');
+    if (isSearching) {
+        area.classList.add('hidden');
+        return;
+    }
+
+    // 密码未解锁前隐藏继续观看，避免锁屏界面透出个人历史
+    if (window.isPasswordProtected && window.isPasswordVerified && window.isPasswordProtected() && !window.isPasswordVerified()) {
+        area.classList.add('hidden');
+        return;
+    }
+
+    const history = getViewingHistory();
+    if (!Array.isArray(history) || history.length === 0) {
+        area.classList.add('hidden');
+        listEl.innerHTML = '';
+        return;
+    }
+
+    const itemsToShow = history.slice(0, 6);
+    if (countEl) {
+        countEl.textContent = history.length > 6 ? `最近 6 / ${history.length} 部` : `${history.length} 部`;
+    }
+
+    listEl.innerHTML = itemsToShow.map((item, idx) => {
+        const safeTitle = (item.title || '未知视频')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+        const safeSource = (item.sourceName || '未知来源')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+        const episodeText = item.episodeIndex !== undefined ? `第${item.episodeIndex + 1}集` : '正片';
+        const timeAgo = formatTimestamp(item.timestamp);
+        const safeEncodedUrl = encodeURIComponent(item.url || '');
+
+        let percent = 0;
+        let progressText = '';
+        if (item.playbackPosition && item.duration && item.duration > 0) {
+            percent = Math.min(100, Math.max(0, Math.round((item.playbackPosition / item.duration) * 100)));
+            if (item.playbackPosition > 10 && percent < 98) {
+                progressText = `${formatPlaybackTime(item.playbackPosition)} / ${formatPlaybackTime(item.duration)}`;
+            }
+        }
+
+        return `
+            <div onclick="playContinueWatchingItem(${idx})"
+                 class="group relative bg-[#111] hover:bg-[#1b1f2a] border border-[#262a34] hover:border-pink-500/60 rounded-lg p-3 cursor-pointer transition-all duration-200 flex flex-col justify-between overflow-hidden">
+                <button onclick="event.stopPropagation(); deleteHistoryItem('${safeEncodedUrl}')"
+                        class="absolute top-2 right-2 opacity-0 group-hover:opacity-100 text-gray-500 hover:text-red-400 p-0.5 rounded transition-opacity"
+                        title="移除记录" aria-label="移除记录">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+                <div class="pr-5">
+                    <div class="text-sm font-medium text-white truncate group-hover:text-pink-400 transition-colors" title="${safeTitle}">${safeTitle}</div>
+                    <div class="mt-1 flex items-center flex-wrap gap-1.5 text-xs text-gray-400">
+                        <span class="text-pink-400 font-medium">${episodeText}</span>
+                        <span class="text-gray-600">·</span>
+                        <span class="truncate max-w-[90px]">${safeSource}</span>
+                    </div>
+                </div>
+                <div class="mt-2.5 flex items-center justify-between text-[11px] text-gray-500">
+                    <span>${progressText || '点击继续观看'}</span>
+                    <span>${timeAgo}</span>
+                </div>
+                ${percent > 0 ? `
+                <div class="mt-2 w-full h-1 bg-[#222] rounded-full overflow-hidden">
+                    <div class="h-full bg-gradient-to-r from-sky-400 via-purple-500 to-pink-500 rounded-full" style="width:${percent}%"></div>
+                </div>` : ''}
+            </div>
+        `;
+    }).join('');
+
+    area.classList.remove('hidden');
+}
+
+// 首页加载及返回时自动同步继续观看快捷条
+document.addEventListener('DOMContentLoaded', () => {
+    renderContinueWatching();
+});
+window.addEventListener('storage', (e) => {
+    if (e.key === 'viewingHistory') {
+        renderContinueWatching();
+        loadViewingHistory();
+    }
+});
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+        renderContinueWatching();
+    }
+});
 
 // 更新toggleSettings函数以处理历史面板互动
 const originalToggleSettings = toggleSettings;

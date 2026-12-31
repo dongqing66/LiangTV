@@ -97,6 +97,7 @@ const API_CONFIG = {
         path: '?ac=videolist&wd=',
         pagePath: '?ac=videolist&wd={query}&pg={page}',
         maxPages: 3, // 限制最大获取页数，防止模糊匹配源触发高并发分页风暴
+        timeout: 6000, // 单个源超时时间（毫秒），避免慢源拖垮整体搜索
         headers: {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
             'Accept': 'application/json'
