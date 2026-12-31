@@ -1,17 +1,17 @@
-// 默认选中的稳定可用资源站（均实测 2~3 秒秒开高清画面）
-const DEFAULT_SELECTED_APIS = ["dyttzy", "ruyi", "ikun", "ffzy", "lzi"];
+// 默认选中的稳定可用资源站（均实测秒开高清画面，与影视仓主力源一致）
+const DEFAULT_SELECTED_APIS = ["hongniu", "dyttzy", "ruyi", "ikun", "ffzy"];
 
 // 同片名排序时的播放质量与起播速度优先级（数字越小越靠前）
 const SOURCE_PLAYBACK_PRIORITY = {
-    dyttzy: 1, // 电影天堂 1080P 秒开
-    ruyi: 2,   // 如意资源 1080P 秒开
-    ikun: 3,   // iKun资源 1080P 秒开
-    ffzy: 4,   // 非凡影视 720P 秒开
-    lzi: 5,    // 量子资源 1080P 秒开
-    jisu: 6,
-    mdzy: 7,
-    zy360: 8,
-    iqiyi: 9
+    hongniu: 1, // 红牛资源 极速秒开
+    dyttzy: 2,  // 电影天堂 1080P 秒开
+    ruyi: 3,    // 如意资源 1080P 秒开
+    ikun: 4,    // iKun资源 1080P 秒开
+    ffzy: 5,    // 非凡影视 720P 秒开
+    lzi: 6,     // 量子资源 1080P 秒开
+    jisu: 7,
+    mdzy: 8,
+    zy360: 9
 };
 
 // 全局变量
@@ -35,6 +35,13 @@ function sanitizeSelectedAPIs() {
     });
 
     const nextAPIs = validAPIs.length > 0 ? validAPIs : [...DEFAULT_SELECTED_APIS];
+    // 一次性自动为老用户勾选新增的高速主力源「红牛资源」（不影响后续手动取消勾选）
+    if (API_SITES && API_SITES.hongniu && !localStorage.getItem('migrated_hongniu_v1')) {
+        if (!nextAPIs.includes('hongniu')) {
+            nextAPIs.unshift('hongniu');
+        }
+        localStorage.setItem('migrated_hongniu_v1', 'true');
+    }
     if (nextAPIs.length !== selectedAPIs.length || nextAPIs.some((id, i) => id !== selectedAPIs[i])) {
         selectedAPIs = nextAPIs;
         localStorage.setItem('selectedAPIs', JSON.stringify(selectedAPIs));

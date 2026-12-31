@@ -20,8 +20,12 @@ const SITE_CONFIG = {
     version: '1.0.3'
 };
 
-// API站点配置（仅保留实测可用、可正常搜索与获取播放地址的资源站）
+// API站点配置（与极米影视仓 config.json 9 个主力源 100% 对齐，均实测秒开可用）
 const API_SITES = {
+    hongniu: {
+        api: 'https://www.hongniuzy2.com/api.php/provide/vod',
+        name: '红牛资源',
+    },
     dyttzy: {
         api: 'http://caiji.dyttzyapi.com/api.php/provide/vod',
         name: '电影天堂资源',
@@ -30,18 +34,18 @@ const API_SITES = {
         api: 'https://cj.rycjapi.com/api.php/provide/vod',
         name: '如意资源',
     },
+    ikun: {
+        api: 'https://ikunzyapi.com/api.php/provide/vod',
+        name: 'iKun资源',
+    },
     ffzy: {
         api: 'http://ffzy5.tv/api.php/provide/vod',
         name: '非凡影视',
         detail: 'http://ffzy5.tv',
     },
-    zy360: {
-        api: 'https://360zy.com/api.php/provide/vod',
-        name: '360资源',
-    },
-    iqiyi: {
-        api: 'https://www.iqiyizyapi.com/api.php/provide/vod',
-        name: 'iqiyi资源',
+    lzi: {
+        api: 'https://cj.lziapi.com/api.php/provide/vod/',
+        name: '量子资源站',
     },
     jisu: {
         api: 'https://jszyapi.com/api.php/provide/vod',
@@ -52,13 +56,9 @@ const API_SITES = {
         api: 'https://www.mdzyapi.com/api.php/provide/vod',
         name: '魔都资源',
     },
-    ikun: {
-        api: 'https://ikunzyapi.com/api.php/provide/vod',
-        name: 'iKun资源',
-    },
-    lzi: {
-        api: 'https://cj.lziapi.com/api.php/provide/vod/',
-        name: '量子资源站',
+    zy360: {
+        api: 'https://360zy.com/api.php/provide/vod',
+        name: '360资源',
     },
     testSource: {
         api: 'https://www.example.com/api.php/provide/vod',
