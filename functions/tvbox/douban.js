@@ -144,7 +144,7 @@ async function fetchDoubanCategory(cat, page, origin) {
         const items = Array.isArray(data.subject_collection_items) ? data.subject_collection_items : [];
         return items.map((item, idx) => {
             const title = item.title || '';
-            const rawCover = (item.cover && item.cover.url) || '';
+            const rawCover = item.cover_url || (item.pic && (item.pic.normal || item.pic.large)) || (item.cover && item.cover.url) || '';
             const ratingVal = item.rating && item.rating.value ? Number(item.rating.value).toFixed(1) : '';
             const rankNum = start + idx + 1;
             const year = item.year || '';
