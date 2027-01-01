@@ -16,7 +16,8 @@
 - `js/douban.js`：首页豆瓣热门推荐与海报加载
 - `js/proxy-auth.js` / `js/password.js`：访问密码与代理请求鉴权
 - `functions/proxy/[[path]].js`：Cloudflare Pages 代理函数（同时代理 JSON 接口、M3U8 播放列表、以及二进制图片/媒体流）
-- `config.json`：TVBox 等外部客户端用的独立接口配置（**不**被网页端 `js/config.js` 读取）
+- `functions/tvbox/douban.js` / `functions/tvbox/img.js`：为极米影视仓提供的专属「海东青┃豆瓣榜单」标准 `type: 1` 接口（含热门/高分/经典/TOP250/热门剧集/国产高分剧，点开详情自动聚合 4 个高清站 m3u8 播放源）与豆瓣海报白名单透传代理
+- `config.json` / `dc.json` / `spider.jar`：极米影视仓 / TVBox 独立接口配置（**不**被网页端 `js/config.js` 读取）
 
 ## 关键踩坑记录
 - **豆瓣海报防盗链与代理损坏**：豆瓣对无 Referer 的图片直连返回 `418`，兜底走 `/proxy/` 时前端必须通过 `ProxyAuth.addAuthToProxyUrl()` 附带鉴权参数；服务端代理对图片等二进制响应**禁止**调用 `response.text()`（会破坏 JPEG/PNG 字节头），必须透传二进制流，且回源 `doubanio.com` 时需带 `Referer: https://movie.douban.com/`。
