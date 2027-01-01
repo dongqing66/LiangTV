@@ -8,7 +8,8 @@
       "api": "https://www.hongniuzy2.com/api.php/provide/vod/",
       "searchable": 1,
       "quickSearch": 1,
-      "filterable": 1
+      "filterable": 1,
+      "categories": ["国产剧", "动作片", "喜剧片", "科幻片", "剧情片", "爱情片", "恐怖片", "战争片", "欧美剧", "韩剧", "日剧", "港澳剧", "大陆综艺", "中国动漫", "日本动漫", "短剧", "纪录片"]
     },
     {
       "key": "ikun_zy",
@@ -17,7 +18,8 @@
       "api": "https://ikunzyapi.com/api.php/provide/vod/",
       "searchable": 1,
       "quickSearch": 1,
-      "filterable": 1
+      "filterable": 1,
+      "categories": ["国产剧", "动作片", "喜剧片", "科幻片", "悬疑片", "剧情片", "爱情片", "欧美剧", "韩国剧", "日本剧", "香港剧", "大陆综艺", "国产动漫", "日本动漫", "爽文短剧", "记录片"]
     },
     {
       "key": "ff_zy",
@@ -26,7 +28,8 @@
       "api": "http://cj.ffzyapi.com/api.php/provide/vod/",
       "searchable": 1,
       "quickSearch": 1,
-      "filterable": 1
+      "filterable": 1,
+      "categories": ["国产剧", "动作片", "喜剧片", "科幻片", "剧情片", "爱情片", "恐怖片", "欧美剧", "韩国剧", "日本剧", "香港剧", "大陆综艺", "国产动漫", "日韩动漫", "短剧", "记录片"]
     },
     {
       "key": "ry_zy",
@@ -35,7 +38,8 @@
       "api": "https://cj.rycjapi.com/api.php/provide/vod/",
       "searchable": 1,
       "quickSearch": 1,
-      "filterable": 1
+      "filterable": 1,
+      "categories": ["国产剧", "动作片", "喜剧片", "科幻片", "剧情片", "爱情片", "恐怖片", "欧美剧", "韩国剧", "日本剧", "香港剧", "大陆综艺", "国产动漫", "日韩动漫", "记录片"]
     },
     {
       "key": "dytt_zy",
@@ -44,7 +48,8 @@
       "api": "http://caiji.dyttzyapi.com/api.php/provide/vod/",
       "searchable": 1,
       "quickSearch": 1,
-      "filterable": 1
+      "filterable": 1,
+      "categories": ["国产剧", "动作片", "喜剧片", "科幻片", "剧情片", "爱情片", "恐怖片", "欧美剧", "韩国剧", "日本剧", "香港剧", "大陆综艺", "国产动漫", "日韩动漫", "记录片"]
     },
     {
       "key": "js_zy",
@@ -53,7 +58,8 @@
       "api": "https://jszyapi.com/api.php/provide/vod/",
       "searchable": 1,
       "quickSearch": 1,
-      "filterable": 1
+      "filterable": 1,
+      "categories": ["内地剧", "动作片", "喜剧片", "科幻片", "悬疑片", "剧情片", "爱情片", "欧美剧", "韩剧", "日剧", "香港剧", "大陆综艺", "中国动漫", "日本动漫", "短剧", "记录片"]
     },
     {
       "key": "md_zy",
@@ -62,7 +68,8 @@
       "api": "https://www.mdzyapi.com/api.php/provide/vod/",
       "searchable": 1,
       "quickSearch": 1,
-      "filterable": 1
+      "filterable": 1,
+      "categories": ["国产剧", "动作片", "喜剧片", "科幻片", "悬疑片", "剧情片", "爱情片", "欧美剧", "韩国剧", "日本剧", "香港剧", "大陆综艺", "国产动漫", "日韩动漫", "短剧", "记录片"]
     },
     {
       "key": "lz_zy",
@@ -71,7 +78,8 @@
       "api": "https://cj.lziapi.com/api.php/provide/vod/",
       "searchable": 1,
       "quickSearch": 1,
-      "filterable": 1
+      "filterable": 1,
+      "categories": ["国产剧", "动作片", "喜剧片", "科幻片", "剧情片", "爱情片", "恐怖片", "欧美剧", "韩国剧", "日本剧", "香港剧", "大陆综艺", "国产动漫", "日韩动漫", "短剧", "记录片"]
     },
     {
       "key": "zy360",
@@ -80,7 +88,8 @@
       "api": "https://360zy.com/api.php/provide/vod/",
       "searchable": 1,
       "quickSearch": 1,
-      "filterable": 1
+      "filterable": 1,
+      "categories": ["国产剧", "动作片", "喜剧片", "科幻片", "悬疑片", "剧情片", "爱情片", "欧美剧", "韩国剧", "日本剧", "香港剧", "大陆综艺", "国产动漫", "日韩动漫", "爽文短剧", "纪录片"]
     }
   ],
   "lives": [
