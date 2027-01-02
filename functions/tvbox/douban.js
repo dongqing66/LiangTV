@@ -68,15 +68,30 @@ const RESOLVE_SOURCES = [
     { name: 'iKun高清', api: 'https://ikunzyapi.com/api.php/provide/vod/' }
 ];
 
-function jsonResponse(data, cacheMaxAge = 1800) {
+function jsonResponse(data, cacheMaxAge = 1800, extraHeaders = {}) {
     return new Response(JSON.stringify(data), {
         status: 200,
         headers: {
             'Content-Type': 'application/json; charset=utf-8',
-            'Cache-Control': cacheMaxAge > 0 ? `public, max-age=${cacheMaxAge}` : 'no-cache',
-            'Access-Control-Allow-Origin': '*'
+            'Cache-Control': cacheMaxAge > 0 ? `public, max-age=${cacheMaxAge}, s-maxage=${cacheMaxAge}` : 'no-store',
+            'Access-Control-Allow-Origin': '*',
+            ...extraHeaders
         }
     });
+}
+
+function getEdgeCache() {
+    return (typeof caches !== 'undefined' && caches && caches.default) ? caches.default : null;
+}
+
+function buildEdgeCacheKey(url) {
+    // 规范化查询参数顺序，提升边缘缓存命中率
+    const canonical = new URL(url.origin + url.pathname);
+    const params = Array.from(url.searchParams.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+    for (const [k, v] of params) {
+        canonical.searchParams.append(k, v);
+    }
+    return new Request(canonical.toString(), { method: 'GET' });
 }
 
 // 将字符串编码为纯 ASCII 安全的 Base64URL（作为 vod_id 透传片名与封面，无需数据库）
@@ -269,14 +284,40 @@ async function resolveDetailItem(vodId, origin) {
 }
 
 export async function onRequest(context) {
-    const { request } = context;
+    const { request, waitUntil } = context;
     const url = new URL(request.url);
     const origin = url.origin;
-    const ac = (url.searchParams.get('ac') || 'list').toLowerCase();
     const ids = url.searchParams.get('ids') || '';
     const wd = (url.searchParams.get('wd') || '').trim();
     const t = url.searchParams.get('t') || '1';
     const pg = Math.max(1, parseInt(url.searchParams.get('pg') || '1', 10) || 1);
+
+    const edgeCache = getEdgeCache();
+    const cacheKey = buildEdgeCacheKey(url);
+
+    // 优先命中 Cloudflare 边缘缓存（大幅缩短榜单与详情响应，并降低豆瓣限流风险）
+    if (edgeCache && request.method === 'GET') {
+        try {
+            const cached = await edgeCache.match(cacheKey);
+            if (cached) {
+                const hitHeaders = new Headers(cached.headers);
+                hitHeaders.set('X-Edge-Cache', 'HIT');
+                return new Response(cached.body, { status: cached.status, headers: hitHeaders });
+            }
+        } catch {
+            // 边缘缓存读取异常时回源
+        }
+    }
+
+    const writeEdgeCache = (response, shouldCache) => {
+        if (shouldCache && edgeCache && request.method === 'GET') {
+            const putTask = edgeCache.put(cacheKey, response.clone()).catch(() => {});
+            if (typeof waitUntil === 'function') {
+                waitUntil(putTask);
+            }
+        }
+        return response;
+    };
 
     const classList = DOUBAN_CATEGORIES.map(c => ({
         type_id: Number(c.type_id),
@@ -288,7 +329,8 @@ export async function onRequest(context) {
         if (ids) {
             const idList = ids.split(',').map(s => s.trim()).filter(Boolean).slice(0, 5);
             const details = (await Promise.all(idList.map(id => resolveDetailItem(id, origin)))).filter(Boolean);
-            return jsonResponse({
+            const hasPlayable = details.some(d => d && d.vod_play_url);
+            const resp = jsonResponse({
                 code: 1,
                 msg: '数据列表',
                 page: 1,
@@ -296,7 +338,8 @@ export async function onRequest(context) {
                 limit: String(details.length || 1),
                 total: details.length,
                 list: details
-            }, 300);
+            }, hasPlayable ? 300 : 0, { 'X-Edge-Cache': 'MISS' });
+            return writeEdgeCache(resp, hasPlayable);
         }
 
         // 2. 搜索请求兜底（若在豆瓣源下触发搜索，直接查红牛返回结果）
@@ -306,17 +349,20 @@ export async function onRequest(context) {
             });
             if (hit.ok) {
                 const data = await hit.json();
-                return jsonResponse(data, 60);
+                const hasList = Array.isArray(data.list) && data.list.length > 0;
+                const resp = jsonResponse(data, hasList ? 60 : 0, { 'X-Edge-Cache': 'MISS' });
+                return writeEdgeCache(resp, hasList);
             }
-            return jsonResponse({ code: 1, msg: '数据列表', page: 1, pagecount: 1, limit: '20', total: 0, list: [] }, 60);
+            return jsonResponse({ code: 1, msg: '数据列表', page: 1, pagecount: 1, limit: '20', total: 0, list: [] }, 0, { 'X-Edge-Cache': 'BYPASS' });
         }
 
         // 3. 首页与分类榜单请求
         const cat = DOUBAN_CATEGORIES.find(c => c.type_id === String(t)) || DOUBAN_CATEGORIES[0];
         const list = await fetchDoubanCategory(cat, pg, origin);
         const pagecount = Math.ceil(cat.total / PAGE_LIMIT);
+        const hasList = Array.isArray(list) && list.length > 0;
 
-        return jsonResponse({
+        const resp = jsonResponse({
             code: 1,
             msg: '数据列表',
             page: pg,
@@ -325,7 +371,8 @@ export async function onRequest(context) {
             total: cat.total,
             class: classList,
             list
-        }, 1800);
+        }, hasList ? 1800 : 0, { 'X-Edge-Cache': 'MISS' });
+        return writeEdgeCache(resp, hasList);
     } catch (err) {
         return jsonResponse({
             code: 1,
@@ -336,6 +383,6 @@ export async function onRequest(context) {
             total: 0,
             class: classList,
             list: []
-        }, 0);
+        }, 0, { 'X-Edge-Cache': 'ERROR' });
     }
 }

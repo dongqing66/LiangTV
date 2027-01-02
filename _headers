@@ -1,0 +1,22 @@
+# Cloudflare Pages 静态资源缓存策略（仅作用于静态文件，不影响 Functions）
+
+/libs/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/css/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/js/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/image/*
+  Cache-Control: public, max-age=2592000
+
+/spider.jar
+  Cache-Control: public, max-age=604800
+
+/config.json
+  Cache-Control: public, max-age=300
+
+/dc.json
+  Cache-Control: public, max-age=300

@@ -16,7 +16,9 @@
 - `js/douban.js`：首页豆瓣热门推荐与海报加载
 - `js/proxy-auth.js` / `js/password.js`：访问密码与代理请求鉴权
 - `functions/proxy/[[path]].js`：Cloudflare Pages 代理函数（同时代理 JSON 接口、M3U8 播放列表、以及二进制图片/媒体流）
-- `functions/tvbox/douban.js` / `functions/tvbox/img.js`：为极米影视仓提供的专属「海东青┃豆瓣榜单」标准 `type: 1` 接口（含热门/高分/经典/TOP250/热门剧集/国产高分剧，点开详情自动聚合 4 个高清站 m3u8 播放源）与豆瓣海报白名单透传代理
+- `functions/tvbox/douban.js` / `functions/tvbox/img.js`：为极米影视仓提供的专属「海东青┃豆瓣榜单」标准 `type: 1` 接口（含热门/高分/经典/TOP250/热门剧集/国产高分剧，点开详情自动聚合 4 个高清站 m3u8 播放源，带 Cloudflare `caches.default` 边缘缓存）与豆瓣海报白名单边缘缓存代理（网页端首页豆瓣海报同步复用）
+- `css/tailwind.built.css` / `tailwind.config.js` / `css/tailwind.input.css`：预编译静态 Tailwind CSS（替代 398 KB 运行时脚本），新增 Tailwind 类后需重新执行 `npx -y tailwindcss@3.4.17 -c tailwind.config.js -i css/tailwind.input.css -o css/tailwind.built.css --minify`
+- `_headers`：Cloudflare Pages 静态资源强缓存规则（`/libs/*`、`/css/*`、`/js/*` 设 `max-age=31536000, immutable`；改动任意 CSS/JS 后务必在 HTML 引用处递增 `?v=` 参数）
 - `config.json` / `dc.json` / `spider.jar`：极米影视仓 / TVBox 独立接口配置（**不**被网页端 `js/config.js` 读取）
 
 ## 关键踩坑记录

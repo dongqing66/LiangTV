@@ -404,32 +404,101 @@ function fetchDoubanTags() {
         });
 }
 
+// 豆瓣首页榜单本地缓存配置（30 分钟有效，二次打开秒出，过期先出旧缓存后台静默刷新）
+const DOUBAN_LOCAL_CACHE_PREFIX = 'douban_cache_v1_';
+const DOUBAN_LOCAL_CACHE_TTL_MS = 30 * 60 * 1000;
+const DOUBAN_LOCAL_CACHE_MAX_KEYS = 20;
+
+function getDoubanLocalCacheKey(mediaType, tag, pageLimit, pageStart) {
+    return `${DOUBAN_LOCAL_CACHE_PREFIX}${mediaType}_${tag}_${pageLimit}_${pageStart}`;
+}
+
+function readDoubanLocalCache(cacheKey) {
+    try {
+        const raw = localStorage.getItem(cacheKey);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.data || !Array.isArray(parsed.data.subjects) || parsed.data.subjects.length === 0) {
+            return null;
+        }
+        const age = Date.now() - (parsed.ts || 0);
+        return { data: parsed.data, fresh: age >= 0 && age < DOUBAN_LOCAL_CACHE_TTL_MS };
+    } catch {
+        return null;
+    }
+}
+
+function writeDoubanLocalCache(cacheKey, data) {
+    try {
+        if (!data || !Array.isArray(data.subjects) || data.subjects.length === 0) return;
+        localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data }));
+        // 清理过多旧缓存，避免占用 localStorage
+        const keys = [];
+        for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith(DOUBAN_LOCAL_CACHE_PREFIX)) {
+                try {
+                    const item = JSON.parse(localStorage.getItem(k) || '{}');
+                    keys.push({ k, ts: item.ts || 0 });
+                } catch {
+                    keys.push({ k, ts: 0 });
+                }
+            }
+        }
+        if (keys.length > DOUBAN_LOCAL_CACHE_MAX_KEYS) {
+            keys.sort((a, b) => a.ts - b.ts);
+            keys.slice(0, keys.length - DOUBAN_LOCAL_CACHE_MAX_KEYS).forEach(entry => {
+                localStorage.removeItem(entry.k);
+            });
+        }
+    } catch {
+        // 忽略存储空间满等异常
+    }
+}
+
+let doubanRenderToken = 0;
+
 // 渲染热门推荐内容
 function renderRecommend(tag, pageLimit, pageStart) {
     const container = document.getElementById("douban-results");
     if (!container) return;
 
-    const loadingOverlayHTML = `
-        <div class="absolute inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-10">
-            <div class="flex items-center justify-center">
-                <div class="w-6 h-6 border-2 border-pink-500 border-t-transparent rounded-full animate-spin inline-block"></div>
-                <span class="text-pink-500 ml-4">加载中...</span>
-            </div>
-        </div>
-    `;
+    const currentToken = ++doubanRenderToken;
+    const cacheKey = getDoubanLocalCacheKey(doubanMovieTvCurrentSwitch, tag, pageLimit, pageStart);
+    const cached = readDoubanLocalCache(cacheKey);
 
-    container.classList.add("relative");
-    container.insertAdjacentHTML('beforeend', loadingOverlayHTML);
-    
+    // 命中本地缓存时立刻秒出卡片（无黑屏转圈等待）
+    if (cached) {
+        renderDoubanCards(cached.data, container);
+        if (cached.fresh) {
+            return;
+        }
+    } else {
+        const loadingOverlayHTML = `
+            <div class="absolute inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-10">
+                <div class="flex items-center justify-center">
+                    <div class="w-6 h-6 border-2 border-pink-500 border-t-transparent rounded-full animate-spin inline-block"></div>
+                    <span class="text-pink-500 ml-4">加载中...</span>
+                </div>
+            </div>
+        `;
+        container.classList.add("relative");
+        container.insertAdjacentHTML('beforeend', loadingOverlayHTML);
+    }
+
     const target = `https://movie.douban.com/j/search_subjects?type=${doubanMovieTvCurrentSwitch}&tag=${tag}&sort=recommend&page_limit=${pageLimit}&page_start=${pageStart}`;
-    
-    // 使用通用请求函数
+
+    // 使用通用请求函数（若已展示过期缓存，则在后台静默刷新）
     fetchDoubanData(target)
         .then(data => {
+            if (currentToken !== doubanRenderToken) return;
+            writeDoubanLocalCache(cacheKey, data);
             renderDoubanCards(data, container);
         })
         .catch(error => {
             console.error("获取豆瓣数据失败：", error);
+            if (currentToken !== doubanRenderToken) return;
+            if (cached) return; // 已有缓存兜底，不覆盖为报错
             container.innerHTML = `
                 <div class="col-span-full text-center py-8">
                     <div class="text-red-400">❌ 获取豆瓣数据失败，请稍后重试</div>
@@ -511,18 +580,24 @@ async function renderDoubanCards(data, container) {
         `;
         fragment.appendChild(emptyEl);
     } else {
-        // 预先为所有卡片生成带鉴权参数的代理海报地址
+        // 预先为所有卡片生成稳定可缓存的海报地址
+        // 豆瓣图片走白名单边缘缓存代理 /tvbox/img?u=...（无变动毫秒时间戳，浏览器+CF 边缘 7 天强缓存秒出）
         const subjectsWithCover = await Promise.all(data.subjects.map(async item => {
             const originalCoverUrl = item.cover || '';
+            const isDoubanImg = /doubanio\.com/i.test(originalCoverUrl);
+            if (isDoubanImg) {
+                const stableCoverUrl = `/tvbox/img?u=${encodeURIComponent(originalCoverUrl)}`;
+                return { item, originalCoverUrl, primaryCoverUrl: stableCoverUrl, fallbackCoverUrl: originalCoverUrl };
+            }
             const rawProxyUrl = PROXY_URL + encodeURIComponent(originalCoverUrl);
             const proxiedCoverUrl = window.ProxyAuth?.addAuthToProxyUrl
                 ? await window.ProxyAuth.addAuthToProxyUrl(rawProxyUrl)
                 : rawProxyUrl;
-            return { item, originalCoverUrl, proxiedCoverUrl };
+            return { item, originalCoverUrl, primaryCoverUrl: originalCoverUrl, fallbackCoverUrl: proxiedCoverUrl };
         }));
 
         // 循环创建每个影视卡片
-        subjectsWithCover.forEach(({ item, originalCoverUrl, proxiedCoverUrl }) => {
+        subjectsWithCover.forEach(({ item, primaryCoverUrl, fallbackCoverUrl }, index) => {
             const card = document.createElement("div");
             card.className = "bg-[#111] hover:bg-[#222] transition-all duration-300 rounded-lg overflow-hidden flex flex-col transform hover:scale-105 shadow-md hover:shadow-lg";
             
@@ -536,10 +611,8 @@ async function renderDoubanCards(data, container) {
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;');
             
-            // 豆瓣图片直连会触发 418 防盗链，优先通过带鉴权的自家代理加载，失败再回退直连
-            const isDoubanImg = /doubanio\.com/i.test(originalCoverUrl);
-            const primaryCoverUrl = isDoubanImg ? proxiedCoverUrl : originalCoverUrl;
-            const fallbackCoverUrl = isDoubanImg ? originalCoverUrl : proxiedCoverUrl;
+            const loadingAttr = index < 8 ? 'eager' : 'lazy';
+            const priorityAttr = index < 4 ? 'fetchpriority="high"' : '';
             
             // 为不同设备优化卡片布局
             card.innerHTML = `
@@ -547,7 +620,7 @@ async function renderDoubanCards(data, container) {
                     <img src="${primaryCoverUrl}" alt="${safeTitle}" 
                         class="w-full h-full object-cover transition-transform duration-500 hover:scale-110"
                         onerror="this.onerror=null; this.src='${fallbackCoverUrl}';"
-                        loading="lazy" referrerpolicy="no-referrer">
+                        loading="${loadingAttr}" decoding="async" ${priorityAttr} referrerpolicy="no-referrer">
                     <div class="absolute inset-0 bg-gradient-to-t from-black to-transparent opacity-60"></div>
                     <div class="absolute bottom-2 left-2 bg-black/70 text-white text-xs px-2 py-1 rounded-sm">
                         <span class="text-yellow-400">★</span> ${safeRate}

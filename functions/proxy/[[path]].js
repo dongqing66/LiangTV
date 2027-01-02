@@ -525,6 +525,29 @@ export async function onRequest(context) {
 
         logDebug(`收到代理请求: ${targetUrl}`);
 
+        // --- Cloudflare 边缘缓存（严格位于鉴权通过之后，按去除了 auth/t 的规范化 targetUrl 缓存豆瓣与图片） ---
+        const edgeCache = (typeof caches !== 'undefined' && caches && caches.default) ? caches.default : null;
+        const isCacheableEdgeTarget = request.method === 'GET' && (
+            /(^|\.)douban(io)?\.com$/i.test(new URL(targetUrl).hostname) ||
+            isMediaFile(targetUrl, '')
+        );
+        const edgeCacheKey = isCacheableEdgeTarget
+            ? new Request(`${url.origin}/__edge_cache__/proxy/${encodeURIComponent(targetUrl)}`, { method: 'GET' })
+            : null;
+
+        if (edgeCache && edgeCacheKey) {
+            try {
+                const cachedEdge = await edgeCache.match(edgeCacheKey);
+                if (cachedEdge) {
+                    const hitHeaders = new Headers(cachedEdge.headers);
+                    hitHeaders.set('X-Edge-Cache', 'HIT');
+                    return new Response(cachedEdge.body, { status: cachedEdge.status, headers: hitHeaders });
+                }
+            } catch (edgeErr) {
+                logDebug(`边缘缓存读取失败: ${edgeErr.message}`);
+            }
+        }
+
         // --- 缓存检查 (KV) ---
         const cacheKey = `proxy_raw:${targetUrl}`; // 使用原始内容的缓存键
         let kvNamespace = null;
@@ -573,11 +596,17 @@ export async function onRequest(context) {
             const finalHeaders = new Headers(responseHeaders);
             finalHeaders.delete('content-encoding');
             finalHeaders.delete('content-length');
-            finalHeaders.set('Cache-Control', `public, max-age=${CACHE_TTL}`);
+            finalHeaders.set('Cache-Control', `public, max-age=${CACHE_TTL}, s-maxage=${CACHE_TTL}`);
             finalHeaders.set("Access-Control-Allow-Origin", "*");
             finalHeaders.set("Access-Control-Allow-Methods", "GET, HEAD, POST, OPTIONS");
             finalHeaders.set("Access-Control-Allow-Headers", "*");
-            return createResponse(content, 200, finalHeaders);
+            finalHeaders.set('X-Edge-Cache', 'MISS');
+            const binResp = createResponse(content, 200, finalHeaders);
+            if (edgeCache && edgeCacheKey) {
+                const putTask = edgeCache.put(edgeCacheKey, binResp.clone()).catch(() => {});
+                if (typeof waitUntil === 'function') waitUntil(putTask);
+            }
+            return binResp;
         }
 
         // --- 写入缓存 (KV) ---
@@ -605,12 +634,21 @@ export async function onRequest(context) {
             const finalHeaders = new Headers(responseHeaders);
             finalHeaders.delete('content-encoding');
             finalHeaders.delete('content-length');
-            finalHeaders.set('Cache-Control', `public, max-age=${CACHE_TTL}`);
+            const effectiveTtl = isCacheableEdgeTarget ? Math.min(CACHE_TTL, 1800) : CACHE_TTL;
+            finalHeaders.set('Cache-Control', `public, max-age=${effectiveTtl}, s-maxage=${effectiveTtl}`);
             // 添加 CORS 头，确保非 M3U8 内容也能跨域访问（例如图片、字幕文件等）
             finalHeaders.set("Access-Control-Allow-Origin", "*");
             finalHeaders.set("Access-Control-Allow-Methods", "GET, HEAD, POST, OPTIONS");
             finalHeaders.set("Access-Control-Allow-Headers", "*");
-            return createResponse(content, 200, finalHeaders);
+            if (isCacheableEdgeTarget) {
+                finalHeaders.set('X-Edge-Cache', 'MISS');
+            }
+            const textResp = createResponse(content, 200, finalHeaders);
+            if (edgeCache && edgeCacheKey && content && content.length > 2) {
+                const putTask = edgeCache.put(edgeCacheKey, textResp.clone()).catch(() => {});
+                if (typeof waitUntil === 'function') waitUntil(putTask);
+            }
+            return textResp;
         }
 
     } catch (error) {
