@@ -1,7 +1,7 @@
 // 豆瓣热门电影电视剧推荐功能
 
-// 豆瓣标签列表 - 修改为默认标签
-let defaultMovieTags = ['热门', '最新', '经典', '豆瓣高分', '冷门佳片', '华语', '欧美', '韩国', '日本', '动作', '喜剧', '日综', '爱情', '科幻', '悬疑', '恐怖', '治愈'];
+// 豆瓣标签列表 - 修改为默认标签（内置 TOP250 与极米榜单对齐）
+let defaultMovieTags = ['热门', 'TOP250', '最新', '经典', '豆瓣高分', '冷门佳片', '华语', '欧美', '韩国', '日本', '动作', '喜剧', '日综', '爱情', '科幻', '悬疑', '恐怖', '治愈'];
 let defaultTvTags = ['热门', '美剧', '英剧', '韩剧', '日剧', '国产剧', '港剧', '日本动画', '综艺', '纪录片'];
 
 // 用户标签列表 - 存储用户实际使用的标签（包含保留的系统标签和用户添加的自定义标签）
@@ -15,9 +15,14 @@ function loadUserTags() {
         const savedMovieTags = localStorage.getItem('userMovieTags');
         const savedTvTags = localStorage.getItem('userTvTags');
         
-        // 如果本地存储中有标签数据，则使用它
+        // 如果本地存储中有标签数据，则使用它（老用户自动在电影标签第 2 位补上 TOP250）
         if (savedMovieTags) {
             movieTags = JSON.parse(savedMovieTags);
+            if (Array.isArray(movieTags) && !movieTags.includes('TOP250') && localStorage.getItem('doubanTop250Migrated') !== '1') {
+                movieTags.splice(Math.min(1, movieTags.length), 0, 'TOP250');
+                localStorage.setItem('userMovieTags', JSON.stringify(movieTags));
+                localStorage.setItem('doubanTop250Migrated', '1');
+            }
         } else {
             // 否则使用默认标签
             movieTags = [...defaultMovieTags];
@@ -130,6 +135,9 @@ function updateDoubanVisibility() {
         }
     } else {
         doubanArea.classList.add('hidden');
+    }
+    if (window.Watchlist && typeof window.Watchlist.render === 'function') {
+        window.Watchlist.render();
     }
 }
 
@@ -486,10 +494,14 @@ function renderRecommend(tag, pageLimit, pageStart) {
         container.insertAdjacentHTML('beforeend', loadingOverlayHTML);
     }
 
-    const target = `https://movie.douban.com/j/search_subjects?type=${doubanMovieTvCurrentSwitch}&tag=${tag}&sort=recommend&page_limit=${pageLimit}&page_start=${pageStart}`;
+    // 电影 TOP250 直接复用带 CF 边缘缓存的 /tvbox/douban?t=4 接口（带排名与高分角标）
+    const isTop250 = doubanMovieTvCurrentSwitch === 'movie' && tag === 'TOP250';
+    const requestPromise = isTop250
+        ? fetchDoubanTop250(pageStart)
+        : fetchDoubanData(`https://movie.douban.com/j/search_subjects?type=${doubanMovieTvCurrentSwitch}&tag=${tag}&sort=recommend&page_limit=${pageLimit}&page_start=${pageStart}`);
 
     // 使用通用请求函数（若已展示过期缓存，则在后台静默刷新）
-    fetchDoubanData(target)
+    requestPromise
         .then(data => {
             if (currentToken !== doubanRenderToken) return;
             writeDoubanLocalCache(cacheKey, data);
@@ -507,6 +519,49 @@ function renderRecommend(tag, pageLimit, pageStart) {
             `;
         });
 }
+
+// 复用 Cloudflare 边缘缓存的豆瓣 TOP250 接口，适配网页卡片数据结构
+async function fetchDoubanTop250(pageStart) {
+    const pg = Math.max(1, Math.floor(pageStart / doubanPageSize) + 1);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
+    try {
+        const resp = await fetch(`/tvbox/douban?t=4&pg=${pg}`, { signal: controller.signal });
+        clearTimeout(timeoutId);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const json = await resp.json();
+        const list = Array.isArray(json.list) ? json.list : [];
+        const subjects = list.map(item => {
+            const remarks = String(item.vod_remarks || '');
+            const scoreMatch = remarks.match(/★\s*([\d.]+)/);
+            const rankMatch = remarks.match(/(TOP\d+)/i);
+            return {
+                title: item.vod_name || '',
+                cover: item.vod_pic || '',
+                rate: scoreMatch ? scoreMatch[1] : '',
+                rankBadge: rankMatch ? rankMatch[1] : '',
+                url: `https://search.douban.com/movie/subject_search?search_text=${encodeURIComponent(item.vod_name || '')}`
+            };
+        });
+        return { subjects };
+    } catch (err) {
+        clearTimeout(timeoutId);
+        throw err;
+    }
+}
+
+// 卡片想看收藏按钮点击处理（通过 dataset 传递，避免片名含引号出错）
+function toggleDoubanWatchlistBtn(btn, event) {
+    if (event) event.stopPropagation();
+    if (!btn || !window.Watchlist) return;
+    window.Watchlist.toggle({
+        title: btn.dataset.watchlistTitle || '',
+        cover: btn.dataset.watchlistCover || '',
+        rate: btn.dataset.watchlistRate || '',
+        type: btn.dataset.watchlistType || 'movie'
+    });
+}
+window.toggleDoubanWatchlistBtn = toggleDoubanWatchlistBtn;
 
 async function fetchDoubanData(url) {
     // 添加超时控制
@@ -584,6 +639,9 @@ async function renderDoubanCards(data, container) {
         // 豆瓣图片走白名单边缘缓存代理 /tvbox/img?u=...（无变动毫秒时间戳，浏览器+CF 边缘 7 天强缓存秒出）
         const subjectsWithCover = await Promise.all(data.subjects.map(async item => {
             const originalCoverUrl = item.cover || '';
+            if (originalCoverUrl.startsWith('/tvbox/img') || originalCoverUrl.startsWith('https://video.520326.xyz/tvbox/img')) {
+                return { item, originalCoverUrl, primaryCoverUrl: originalCoverUrl, fallbackCoverUrl: originalCoverUrl };
+            }
             const isDoubanImg = /doubanio\.com/i.test(originalCoverUrl);
             if (isDoubanImg) {
                 const stableCoverUrl = `/tvbox/img?u=${encodeURIComponent(originalCoverUrl)}`;
@@ -602,26 +660,50 @@ async function renderDoubanCards(data, container) {
             card.className = "bg-[#111] hover:bg-[#222] transition-all duration-300 rounded-lg overflow-hidden flex flex-col transform hover:scale-105 shadow-md hover:shadow-lg";
             
             // 生成卡片内容，确保安全显示（防止XSS）
-            const safeTitle = item.title
+            const safeTitle = (item.title || '')
+                .replace(/&/g, '&amp;')
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;');
+            const jsSafeTitle = (item.title || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
             
             const safeRate = (item.rate || "暂无")
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;');
+            const safeRank = (item.rankBadge || '')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+            const safeCoverAttr = (primaryCoverUrl || '').replace(/"/g, '&quot;');
+            const inWatchlist = window.Watchlist && typeof window.Watchlist.has === 'function' && window.Watchlist.has(item.title);
+            const wishBtnClass = inWatchlist
+                ? 'bg-pink-600/90 text-white border-pink-400/60'
+                : 'bg-black/65 text-gray-200 border-white/15 hover:bg-pink-600/80 hover:text-white';
             
             const loadingAttr = index < 8 ? 'eager' : 'lazy';
             const priorityAttr = index < 4 ? 'fetchpriority="high"' : '';
             
             // 为不同设备优化卡片布局
             card.innerHTML = `
-                <div class="relative w-full aspect-[2/3] overflow-hidden cursor-pointer" onclick="fillAndSearchWithDouban('${safeTitle}')">
+                <div class="relative w-full aspect-[2/3] overflow-hidden cursor-pointer" onclick="fillAndSearchWithDouban('${jsSafeTitle}')">
                     <img src="${primaryCoverUrl}" alt="${safeTitle}" 
                         class="w-full h-full object-cover transition-transform duration-500 hover:scale-110"
                         onerror="this.onerror=null; this.src='${fallbackCoverUrl}';"
                         loading="${loadingAttr}" decoding="async" ${priorityAttr} referrerpolicy="no-referrer">
                     <div class="absolute inset-0 bg-gradient-to-t from-black to-transparent opacity-60"></div>
+                    ${safeRank ? `<div class="absolute top-2 left-2 bg-amber-500/90 text-black text-[10px] font-bold px-1.5 py-0.5 rounded">${safeRank}</div>` : ''}
+                    <button type="button"
+                        data-watchlist-title="${safeTitle}"
+                        data-watchlist-cover="${safeCoverAttr}"
+                        data-watchlist-rate="${safeRate === '暂无' ? '' : safeRate}"
+                        data-watchlist-type="${doubanMovieTvCurrentSwitch}"
+                        aria-pressed="${inWatchlist ? 'true' : 'false'}"
+                        title="${inWatchlist ? '已加入想看，点击移出' : '加入想看清单'}"
+                        onclick="toggleDoubanWatchlistBtn(this, event)"
+                        class="absolute top-2 right-2 w-7 h-7 rounded-full border backdrop-blur-sm flex items-center justify-center transition-all ${wishBtnClass}">
+                        <svg class="w-3.5 h-3.5" fill="${inWatchlist ? 'currentColor' : 'none'}" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
+                        </svg>
+                    </button>
                     <div class="absolute bottom-2 left-2 bg-black/70 text-white text-xs px-2 py-1 rounded-sm">
                         <span class="text-yellow-400">★</span> ${safeRate}
                     </div>
@@ -632,7 +714,7 @@ async function renderDoubanCards(data, container) {
                     </div>
                 </div>
                 <div class="p-2 text-center bg-[#111]">
-                    <button onclick="fillAndSearchWithDouban('${safeTitle}')" 
+                    <button onclick="fillAndSearchWithDouban('${jsSafeTitle}')" 
                             class="text-sm font-medium text-white truncate w-full hover:text-pink-400 transition"
                             title="${safeTitle}">
                         ${safeTitle}

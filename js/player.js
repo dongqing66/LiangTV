@@ -311,7 +311,13 @@ function savePreferredPlaybackRate(rate) {
     if (window._isTempSpeedBoostActive) return;
     if (typeof rate !== 'number' || isNaN(rate) || rate < 0.5 || rate > 3.0) return;
     try {
-        localStorage.setItem(PREFERRED_RATE_KEY, String(rate));
+        const prev = localStorage.getItem(PREFERRED_RATE_KEY);
+        if (prev !== String(rate)) {
+            localStorage.setItem(PREFERRED_RATE_KEY, String(rate));
+            if (window.LiangSync && typeof window.LiangSync.markPreferredRateChanged === 'function') {
+                window.LiangSync.markPreferredRateChanged();
+            }
+        }
     } catch (e) {}
 }
 
@@ -358,6 +364,9 @@ function setIntroSkipSeconds(seconds, title = currentVideoTitle) {
     }
     try {
         localStorage.setItem(INTRO_SKIP_MAP_KEY, JSON.stringify(map));
+        if (window.LiangSync && typeof window.LiangSync.markIntroSkipChanged === 'function') {
+            window.LiangSync.markIntroSkipChanged(title);
+        }
     } catch (e) {}
     updateSkipIntroUI();
 }
@@ -957,11 +966,22 @@ function initPlayer(videoUrl) {
     // 添加移动端长按三倍速播放功能
     setupLongPressSpeedControl();
 
+    // 暂停时立刻落盘进度并按节流同步云端（保护 KV 写额度）
+    art.on('video:pause', function () {
+        saveCurrentProgress();
+        if (window.LiangSync && typeof window.LiangSync.schedulePush === 'function') {
+            window.LiangSync.schedulePush('pause', 1200);
+        }
+    });
+
     // 视频播放结束事件
     art.on('video:ended', function () {
         videoHasEnded = true;
 
         clearVideoProgress();
+        if (window.LiangSync && typeof window.LiangSync.schedulePush === 'function') {
+            window.LiangSync.schedulePush('ended', 1000);
+        }
 
         // 如果自动播放下一集开启，且确实有下一集
         if (autoplayEnabled && currentEpisodeIndex < currentEpisodes.length - 1) {
@@ -1414,6 +1434,9 @@ function saveToHistory() {
         if (history.length > 50) history.splice(50);
 
         localStorage.setItem('viewingHistory', JSON.stringify(history));
+        if (window.LiangSync && typeof window.LiangSync.schedulePush === 'function') {
+            window.LiangSync.schedulePush('episode', 1500);
+        }
     } catch (e) {
     }
 }

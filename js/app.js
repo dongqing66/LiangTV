@@ -891,6 +891,27 @@ function buildSearchResultCardsHTML(items) {
                         
                         <div class="flex justify-between items-center mt-1 pt-1 border-t border-gray-800">
                             ${sourceInfo ? `<div>${sourceInfo}</div>` : '<div></div>'}
+                            ${(() => {
+                                const inWish = window.Watchlist && typeof window.Watchlist.has === 'function' && window.Watchlist.has(item.vod_name);
+                                const safePicAttr = (hasCover ? item.vod_pic : '').replace(/"/g, '&quot;');
+                                const wishCls = inWish
+                                    ? 'bg-pink-600/90 text-white border-pink-400/60'
+                                    : 'bg-black/65 text-gray-200 border-white/15 hover:bg-pink-600/80 hover:text-white';
+                                return `<button type="button"
+                                    data-watchlist-title="${safeName}"
+                                    data-watchlist-cover="${safePicAttr}"
+                                    data-watchlist-rate=""
+                                    data-watchlist-type="movie"
+                                    aria-pressed="${inWish ? 'true' : 'false'}"
+                                    title="${inWish ? '已加入想看，点击移出' : '加入想看清单'}"
+                                    onclick="toggleDoubanWatchlistBtn(this, event)"
+                                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] transition-colors ${wishCls}">
+                                    <svg class="w-3 h-3" fill="${inWish ? 'currentColor' : 'none'}" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
+                                    </svg>
+                                    <span>想看</span>
+                                </button>`;
+                            })()}
                         </div>
                     </div>
                 </div>

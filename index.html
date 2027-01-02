@@ -14,17 +14,23 @@
     <link rel="apple-touch-icon" href="image/logo-black.png?v=20261231">
     <link rel="manifest" href="manifest.json">
     
-    <link rel="stylesheet" href="css/tailwind.built.css?v=20270102">
+    <link rel="stylesheet" href="css/tailwind.built.css?v=20270102-2">
     <link rel="stylesheet" href="css/styles.css?v=20270102">
     <link rel="stylesheet" href="css/index.css?v=20270102">
 </head>
 <body class="page-bg text-white">
-    <!-- 将历史记录按钮移到左上角，并缩小尺寸 -->
-    <div class="fixed top-4 left-4 z-10">
-        <button onclick="toggleHistory(event)" class="bg-[#222] hover:bg-[#333] border border-[#333] hover:border-white rounded-lg px-3 py-1.5 transition-colors" aria-label="观看历史">
+    <!-- 左上角：观看历史与私人云同步入口 -->
+    <div class="fixed top-4 left-4 z-10 flex items-center gap-2">
+        <button onclick="toggleHistory(event)" class="bg-[#222] hover:bg-[#333] border border-[#333] hover:border-white rounded-lg px-3 py-1.5 transition-colors" aria-label="观看历史" title="观看历史">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
             </svg>
+        </button>
+        <button id="syncStatusBtn" onclick="window.LiangSync && window.LiangSync.openModal()" class="relative bg-[#222] hover:bg-[#333] border border-[#333] hover:border-white rounded-lg px-3 py-1.5 transition-colors" aria-label="多端云同步" title="开启多端云同步">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"></path>
+            </svg>
+            <span id="syncStatusDot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#111]"></span>
         </button>
     </div>
 
@@ -173,6 +179,16 @@
                 </div>
             </div>
 
+            <!-- 多端云同步区域 -->
+            <div class="p-3 bg-[#151515] rounded-lg shadow-inner">
+                <div class="flex items-center justify-between mb-2 border-b border-[#333] pb-1">
+                    <label class="text-sm font-medium text-gray-400">多端云同步</label>
+                    <span id="settingsSyncBadge" class="text-xs px-2 py-0.5 rounded-full bg-[#222] text-gray-400 border border-[#333]">未开启</span>
+                </div>
+                <p class="text-xs text-gray-500 mb-3">用私人暗号跨手机/电脑同步进度与想看清单，家人彼此不可见</p>
+                <button onclick="toggleSettings(); window.LiangSync && window.LiangSync.openModal()" class="px-4 py-2 w-full bg-[#222] hover:bg-[#333] border border-[#333] hover:border-pink-500/60 text-white rounded-lg text-sm transition-colors">管理云同步</button>
+            </div>
+
             <!-- 一般功能区域 -->
             <div class="p-3 bg-[#151515] rounded-lg shadow-inner">
                 <label class="block text-sm font-medium text-gray-400 mb-3 border-b border-[#333] pb-1">一般功能</label>
@@ -252,6 +268,20 @@
                         <button onclick="toggleHistory(event)" class="text-xs text-gray-400 hover:text-white transition-colors">全部历史 →</button>
                     </div>
                     <div id="continueWatchingList" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5"></div>
+                </div>
+            </div>
+
+            <!-- 首页想看清单快捷条：有收藏时自动展示 -->
+            <div id="watchlistArea" class="w-full mt-5 mb-2 hidden">
+                <div class="mx-auto max-w-screen-xl px-2">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-lg font-bold text-white">想看清单</h2>
+                            <span id="watchlistCount" class="text-xs text-gray-500"></span>
+                        </div>
+                        <span class="text-xs text-gray-500">点封面一键搜片开播</span>
+                    </div>
+                    <div id="watchlistGrid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2.5"></div>
                 </div>
             </div>
 
@@ -396,6 +426,17 @@
         </div>
     </div>
 
+    <!-- 私人云同步弹窗 -->
+    <div id="syncModal" onclick="if (event.target === this && window.LiangSync) window.LiangSync.closeModal()" class="fixed inset-0 bg-black/85 hidden items-center justify-center z-[62] p-4">
+        <div class="bg-[#111] p-6 rounded-xl border border-[#333] w-full max-w-md shadow-2xl">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-lg font-bold gradient-text">私人多端云同步</h2>
+                <button type="button" onclick="window.LiangSync && window.LiangSync.closeModal()" class="text-gray-400 hover:text-white text-2xl leading-none">&times;</button>
+            </div>
+            <div id="syncModalBody"></div>
+        </div>
+    </div>
+
     <!-- 错误提示框 -->
     <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 bg-red-500 text-white px-6 py-3 rounded-lg shadow-lg transform transition-all duration-300 opacity-0 -translate-y-full z-50">
         <p id="toastMessage"></p>
@@ -434,12 +475,13 @@
     <script src="js/config.js?v=20261231-7"></script>
     <script src="js/proxy-auth.js?v=20261231"></script>
     <script src="js/customer_site.js?v=20261231"></script>
-    <script src="js/ui.js?v=20261231-3"></script>
+    <script src="js/ui.js?v=20270102-2"></script>
     <script src="js/api.js?v=20261231"></script>
-    <script src="js/douban.js?v=20270102"></script>
+    <script src="js/cloud-sync.js?v=20270102-2"></script>
+    <script src="js/douban.js?v=20270102-2"></script>
     <script src="js/password.js?v=20261231-3"></script>
     <script src="js/search.js?v=20261231-3"></script>
-    <script src="js/app.js?v=20261231-7"></script>
+    <script src="js/app.js?v=20270102-2"></script>
 
     <!-- 清理历史空壳 Service Worker -->
     <script src="js/pwa-register.js?v=20270102"></script>

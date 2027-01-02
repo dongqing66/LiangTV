@@ -485,12 +485,16 @@ function deleteHistoryItem(encodedUrl) {
 
         // 获取当前历史记录
         const history = getViewingHistory();
+        const removedItem = history.find(item => item.url === url);
 
         // 过滤掉要删除的项
         const newHistory = history.filter(item => item.url !== url);
 
         // 保存回localStorage
         localStorage.setItem('viewingHistory', JSON.stringify(newHistory));
+        if (window.LiangSync && typeof window.LiangSync.markHistoryDeleted === 'function') {
+            window.LiangSync.markHistoryDeleted(url, removedItem?.title, removedItem?.episodeIndex);
+        }
 
         // 重新加载历史记录显示
         loadViewingHistory();
@@ -762,6 +766,9 @@ function addToViewingHistory(videoInfo) {
         // 保存到本地存储
         localStorage.setItem('viewingHistory', JSON.stringify(history));
         renderContinueWatching();
+        if (window.LiangSync && typeof window.LiangSync.schedulePush === 'function') {
+            window.LiangSync.schedulePush('history-add', 1500);
+        }
     } catch (e) {
         // console.error('保存观看历史失败:', e);
     }
@@ -771,6 +778,9 @@ function addToViewingHistory(videoInfo) {
 function clearViewingHistory() {
     try {
         localStorage.removeItem('viewingHistory');
+        if (window.LiangSync && typeof window.LiangSync.markHistoryCleared === 'function') {
+            window.LiangSync.markHistoryCleared();
+        }
         loadViewingHistory(); // 重新加载空的历史记录
         renderContinueWatching();
         showToast('观看历史已清空', 'success');
@@ -799,13 +809,23 @@ function renderContinueWatching() {
     const isSearching = resultsArea && !resultsArea.classList.contains('hidden');
     if (isSearching) {
         area.classList.add('hidden');
+        if (window.Watchlist && typeof window.Watchlist.render === 'function') {
+            window.Watchlist.render();
+        }
         return;
     }
 
     // 密码未解锁前隐藏继续观看，避免锁屏界面透出个人历史
     if (window.isPasswordProtected && window.isPasswordVerified && window.isPasswordProtected() && !window.isPasswordVerified()) {
         area.classList.add('hidden');
+        if (window.Watchlist && typeof window.Watchlist.render === 'function') {
+            window.Watchlist.render();
+        }
         return;
+    }
+
+    if (window.Watchlist && typeof window.Watchlist.render === 'function') {
+        window.Watchlist.render();
     }
 
     const history = getViewingHistory();
