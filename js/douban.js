@@ -378,6 +378,15 @@ function setupDoubanRefreshBtn() {
     if (!btn) return;
     
     btn.onclick = function() {
+        const isTop250 = doubanMovieTvCurrentSwitch === 'movie' && doubanCurrentTag === 'TOP250';
+        if (isTop250) {
+            doubanPageStart += 20;
+            if (doubanPageStart >= 250) {
+                doubanPageStart = 0;
+            }
+            renderRecommend(doubanCurrentTag, 20, doubanPageStart);
+            return;
+        }
         doubanPageStart += doubanPageSize;
         if (doubanPageStart > 9 * doubanPageSize) {
             doubanPageStart = 0;
@@ -465,6 +474,85 @@ function writeDoubanLocalCache(cacheKey, data) {
 }
 
 let doubanRenderToken = 0;
+const TOP250_PAGE_SIZE = 20;
+const TOP250_TOTAL = 250;
+const TOP250_MAX_PAGE = Math.ceil(TOP250_TOTAL / TOP250_PAGE_SIZE);
+let top250LoadedEndPage = 1;
+let top250LoadingMore = false;
+
+function ensureDoubanLoadMoreContainer() {
+    const resultsEl = document.getElementById('douban-results');
+    if (!resultsEl || !resultsEl.parentNode) return null;
+    let wrap = document.getElementById('douban-load-more-wrap');
+    if (!wrap) {
+        wrap = document.createElement('div');
+        wrap.id = 'douban-load-more-wrap';
+        wrap.className = 'mt-6 flex justify-center hidden';
+        resultsEl.insertAdjacentElement('afterend', wrap);
+    }
+    return wrap;
+}
+
+function updateTop250LoadMoreUI(show, endPage = 1, loading = false) {
+    const wrap = ensureDoubanLoadMoreContainer();
+    if (!wrap) return;
+    if (!show) {
+        wrap.classList.add('hidden');
+        wrap.innerHTML = '';
+        return;
+    }
+
+    const shownCount = Math.min(TOP250_TOTAL, endPage * TOP250_PAGE_SIZE);
+    wrap.classList.remove('hidden');
+
+    if (endPage >= TOP250_MAX_PAGE) {
+        wrap.innerHTML = `<span class="text-xs text-gray-500 py-2">已展示全部 ${TOP250_TOTAL} 部豆瓣经典</span>`;
+        return;
+    }
+
+    const nextStart = endPage * TOP250_PAGE_SIZE + 1;
+    const nextEnd = Math.min(TOP250_TOTAL, (endPage + 1) * TOP250_PAGE_SIZE);
+    wrap.innerHTML = `
+        <button type="button" onclick="loadMoreDoubanTop250()" ${loading ? 'disabled' : ''}
+            class="px-6 py-2.5 bg-[#1a1a1a] hover:bg-pink-600 border border-[#333] hover:border-pink-500 text-sm font-medium text-gray-200 hover:text-white rounded-lg transition-all disabled:opacity-60">
+            ${loading ? '正在加载下一批...' : `加载更多 TOP${nextStart}–${nextEnd}（已展示 ${shownCount} / ${TOP250_TOTAL}）`}
+        </button>
+    `;
+}
+
+async function loadMoreDoubanTop250() {
+    if (top250LoadingMore || top250LoadedEndPage >= TOP250_MAX_PAGE) return;
+    const container = document.getElementById('douban-results');
+    if (!container) return;
+
+    const nextPage = top250LoadedEndPage + 1;
+    const currentToken = doubanRenderToken;
+    top250LoadingMore = true;
+    updateTop250LoadMoreUI(true, top250LoadedEndPage, true);
+
+    const cacheKey = getDoubanLocalCacheKey('movie', 'TOP250', TOP250_PAGE_SIZE, (nextPage - 1) * TOP250_PAGE_SIZE);
+    const cached = readDoubanLocalCache(cacheKey);
+    try {
+        let data;
+        if (cached && cached.fresh) {
+            data = cached.data;
+        } else {
+            data = await fetchDoubanTop250ByPage(nextPage);
+            writeDoubanLocalCache(cacheKey, data);
+        }
+        if (currentToken !== doubanRenderToken) return;
+        await renderDoubanCards(data, container, true);
+        top250LoadedEndPage = nextPage;
+        updateTop250LoadMoreUI(true, top250LoadedEndPage, false);
+    } catch (err) {
+        console.error('加载更多 TOP250 失败：', err);
+        if (typeof showToast === 'function') showToast('加载下一页失败，请重试', 'error');
+        updateTop250LoadMoreUI(true, top250LoadedEndPage, false);
+    } finally {
+        top250LoadingMore = false;
+    }
+}
+window.loadMoreDoubanTop250 = loadMoreDoubanTop250;
 
 // 渲染热门推荐内容
 function renderRecommend(tag, pageLimit, pageStart) {
@@ -472,12 +560,25 @@ function renderRecommend(tag, pageLimit, pageStart) {
     if (!container) return;
 
     const currentToken = ++doubanRenderToken;
-    const cacheKey = getDoubanLocalCacheKey(doubanMovieTvCurrentSwitch, tag, pageLimit, pageStart);
+    const isTop250 = doubanMovieTvCurrentSwitch === 'movie' && tag === 'TOP250';
+    const effectiveLimit = isTop250 ? TOP250_PAGE_SIZE : pageLimit;
+    const top250Page = isTop250 ? Math.max(1, Math.min(TOP250_MAX_PAGE, Math.floor(pageStart / TOP250_PAGE_SIZE) + 1)) : 1;
+    if (isTop250) {
+        top250LoadedEndPage = top250Page;
+        top250LoadingMore = false;
+    }
+    updateTop250LoadMoreUI(false);
+
+    const cacheKey = getDoubanLocalCacheKey(doubanMovieTvCurrentSwitch, tag, effectiveLimit, pageStart);
     const cached = readDoubanLocalCache(cacheKey);
 
     // 命中本地缓存时立刻秒出卡片（无黑屏转圈等待）
     if (cached) {
-        renderDoubanCards(cached.data, container);
+        renderDoubanCards(cached.data, container, false).then(() => {
+            if (currentToken === doubanRenderToken && isTop250) {
+                updateTop250LoadMoreUI(true, top250LoadedEndPage, false);
+            }
+        });
         if (cached.fresh) {
             return;
         }
@@ -495,17 +596,19 @@ function renderRecommend(tag, pageLimit, pageStart) {
     }
 
     // 电影 TOP250 直接复用带 CF 边缘缓存的 /tvbox/douban?t=4 接口（带排名与高分角标）
-    const isTop250 = doubanMovieTvCurrentSwitch === 'movie' && tag === 'TOP250';
     const requestPromise = isTop250
-        ? fetchDoubanTop250(pageStart)
-        : fetchDoubanData(`https://movie.douban.com/j/search_subjects?type=${doubanMovieTvCurrentSwitch}&tag=${tag}&sort=recommend&page_limit=${pageLimit}&page_start=${pageStart}`);
+        ? fetchDoubanTop250ByPage(top250Page)
+        : fetchDoubanData(`https://movie.douban.com/j/search_subjects?type=${doubanMovieTvCurrentSwitch}&tag=${tag}&sort=recommend&page_limit=${effectiveLimit}&page_start=${pageStart}`);
 
     // 使用通用请求函数（若已展示过期缓存，则在后台静默刷新）
     requestPromise
-        .then(data => {
+        .then(async data => {
             if (currentToken !== doubanRenderToken) return;
             writeDoubanLocalCache(cacheKey, data);
-            renderDoubanCards(data, container);
+            await renderDoubanCards(data, container, false);
+            if (currentToken === doubanRenderToken && isTop250) {
+                updateTop250LoadMoreUI(true, top250LoadedEndPage, false);
+            }
         })
         .catch(error => {
             console.error("获取豆瓣数据失败：", error);
@@ -521,12 +624,12 @@ function renderRecommend(tag, pageLimit, pageStart) {
 }
 
 // 复用 Cloudflare 边缘缓存的豆瓣 TOP250 接口，适配网页卡片数据结构
-async function fetchDoubanTop250(pageStart) {
-    const pg = Math.max(1, Math.floor(pageStart / doubanPageSize) + 1);
+async function fetchDoubanTop250ByPage(pg) {
+    const safePg = Math.max(1, Math.min(TOP250_MAX_PAGE, parseInt(pg, 10) || 1));
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 10000);
     try {
-        const resp = await fetch(`/tvbox/douban?t=4&pg=${pg}`, { signal: controller.signal });
+        const resp = await fetch(`/tvbox/douban?t=4&pg=${safePg}`, { signal: controller.signal });
         clearTimeout(timeoutId);
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const json = await resp.json();
@@ -624,8 +727,8 @@ async function fetchDoubanData(url) {
     }
 }
 
-// 抽取渲染豆瓣卡片的逻辑到单独函数
-async function renderDoubanCards(data, container) {
+// 抽取渲染豆瓣卡片的逻辑到单独函数（支持 append 追加模式）
+async function renderDoubanCards(data, container, append = false) {
     // 创建文档片段以提高性能
     const fragment = document.createDocumentFragment();
     
@@ -729,8 +832,10 @@ async function renderDoubanCards(data, container) {
         });
     }
     
-    // 清空并添加所有新元素
-    container.innerHTML = "";
+    // 清空（非追加模式）并添加所有新元素
+    if (!append) {
+        container.innerHTML = "";
+    }
     container.appendChild(fragment);
 }
 
