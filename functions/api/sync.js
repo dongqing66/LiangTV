@@ -67,13 +67,33 @@ function sanitizeHistoryItem(item) {
     return out;
 }
 
+function normalizeCoverUrl(rawCover) {
+    let current = String(rawCover || '').trim();
+    if (!current) return '';
+    for (let i = 0; i < 4; i++) {
+        const m = current.match(/(?:^|\/)tvbox\/img\?u=([^&]+)/i);
+        if (!m) break;
+        try {
+            const decoded = decodeURIComponent(m[1]);
+            if (!decoded || decoded === current) break;
+            current = decoded;
+        } catch {
+            break;
+        }
+    }
+    if (/doubanio\.com/i.test(current)) {
+        return `/tvbox/img?u=${encodeURIComponent(current)}`;
+    }
+    return current;
+}
+
 function sanitizeWatchlistItem(item) {
     if (!item || typeof item !== 'object') return null;
     const title = String(item.title || '').trim();
     if (!title) return null;
     return {
         title: title.slice(0, 200),
-        cover: String(item.cover || '').slice(0, 1000),
+        cover: normalizeCoverUrl(item.cover).slice(0, 1000),
         rate: String(item.rate || '').slice(0, 30),
         type: String(item.type || 'movie').slice(0, 20),
         addedAt: typeof item.addedAt === 'number' && item.addedAt > 0 ? Math.floor(item.addedAt) : Date.now()

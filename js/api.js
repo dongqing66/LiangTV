@@ -578,9 +578,11 @@ async function handleMultipleCustomSearch(searchQuery, customApiUrls) {
     const originalFetch = window.fetch;
     
     window.fetch = async function(input, init) {
-        const requestUrl = typeof input === 'string' ? new URL(input, window.location.origin) : input.url;
+        const rawUrl = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+        const requestUrl = new URL(rawUrl, window.location.origin);
         
-        if (requestUrl.pathname.startsWith('/api/')) {
+        // 放行真正运行在 Cloudflare Pages Functions 上的服务端接口（如 /api/sync）
+        if (requestUrl.pathname.startsWith('/api/') && !requestUrl.pathname.startsWith('/api/sync')) {
             if (window.isPasswordProtected && window.isPasswordVerified) {
                 if (window.isPasswordProtected() && !window.isPasswordVerified()) {
                     return;

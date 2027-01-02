@@ -535,9 +535,12 @@ async function fetchDoubanTop250(pageStart) {
             const remarks = String(item.vod_remarks || '');
             const scoreMatch = remarks.match(/★\s*([\d.]+)/);
             const rankMatch = remarks.match(/(TOP\d+)/i);
+            let cover = item.vod_pic || '';
+            // 去掉同域前缀，统一走相对路径 /tvbox/img?u=...，兼容所有域名且避免重复编码
+            cover = cover.replace(/^https?:\/\/[^/]+(?=\/tvbox\/img\?u=)/i, '');
             return {
                 title: item.vod_name || '',
-                cover: item.vod_pic || '',
+                cover,
                 rate: scoreMatch ? scoreMatch[1] : '',
                 rankBadge: rankMatch ? rankMatch[1] : '',
                 url: `https://search.douban.com/movie/subject_search?search_text=${encodeURIComponent(item.vod_name || '')}`

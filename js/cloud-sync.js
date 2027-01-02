@@ -129,11 +129,33 @@
         return out;
     }
 
+    function normalizeCoverUrl(rawCover) {
+        let current = String(rawCover || '').trim();
+        if (!current) return '';
+        // 自动解开任意多层 /tvbox/img?u=... 套娃（兼容历史脏数据自愈）
+        for (let i = 0; i < 4; i++) {
+            const m = current.match(/(?:^|\/)tvbox\/img\?u=([^&]+)/i);
+            if (!m) break;
+            try {
+                const decoded = decodeURIComponent(m[1]);
+                if (!decoded || decoded === current) break;
+                current = decoded;
+            } catch {
+                break;
+            }
+        }
+        if (/doubanio\.com/i.test(current)) {
+            return `/tvbox/img?u=${encodeURIComponent(current)}`;
+        }
+        return current;
+    }
+
     // ==================== 想看清单（Watchlist） ====================
 
     function getWatchlist() {
         const list = readJson(STORAGE_KEYS.WATCHLIST, []);
-        return Array.isArray(list) ? list : [];
+        if (!Array.isArray(list)) return [];
+        return list.map(item => (item && typeof item === 'object' ? { ...item, cover: normalizeCoverUrl(item.cover) } : item));
     }
 
     function isInWatchlist(title) {
@@ -162,10 +184,7 @@
             deleted[key] = Date.now();
             writeJson(STORAGE_KEYS.WATCHLIST_DELETED, deleted);
         } else {
-            const rawCover = String((item && item.cover) || '').trim();
-            const safeCover = /doubanio\.com/i.test(rawCover) && !rawCover.startsWith('/tvbox/img')
-                ? `/tvbox/img?u=${encodeURIComponent(rawCover)}`
-                : rawCover;
+            const safeCover = normalizeCoverUrl(item && item.cover);
             list.unshift({
                 title: title.slice(0, 200),
                 cover: safeCover.slice(0, 1000),
@@ -270,10 +289,7 @@
         listEl.innerHTML = list.slice(0, 12).map((item, idx) => {
             const safeTitle = escapeHtml(item.title);
             const safeRate = escapeHtml(item.rate || '');
-            let coverUrl = item.cover || '';
-            if (/doubanio\.com/i.test(coverUrl) && !coverUrl.startsWith('/tvbox/img')) {
-                coverUrl = `/tvbox/img?u=${encodeURIComponent(coverUrl)}`;
-            }
+            const coverUrl = normalizeCoverUrl(item.cover);
             const imgSrc = coverUrl ? escapeHtml(coverUrl) : fallbackSvg;
 
             return `
@@ -440,14 +456,14 @@
             }
 
             const result = await resp.json();
-            if (!result || result.ok === false) {
-                throw new Error((result && result.error) || '同步失败');
+            if (!result || result.ok !== true) {
+                throw new Error((result && (result.error || result.msg)) || '同步响应无效');
             }
             if (result.enabled === false) {
                 if (!silent && typeof showToast === 'function') {
                     showToast('云端同步存储未启用，已保存在本机', 'warning');
                 }
-                return { ok: true, enabled: false };
+                return { ok: false, enabled: false };
             }
 
             if (result.data) {
